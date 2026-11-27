@@ -108,7 +108,7 @@
       </div>
     </div>
 
-    <!-- DATA SISWA (LANGSUNG IMPORT CSV + JK + TGL LAHIR + RUANG) -->
+    <!-- DATA SISWA -->
     <div id="page-siswa" class="page-section">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <div>
@@ -169,7 +169,7 @@
       </div>
     </div>
 
-    <!-- SISWA AKTIF & PENGATURAN RUANG (TANPA FILTER SEKOLAH PADA ADMIN SEKOLAH) -->
+    <!-- SISWA AKTIF -->
     <div id="page-aktif" class="page-section">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
@@ -225,9 +225,8 @@
       </div>
     </div>
 
-    <!-- KELOLA UJIAN: ADMIN PUSAT ATUR JADWAL & SOAL; ADMIN SEKOLAH CENTANG JADWAL AKTIF -->
+    <!-- KELOLA UJIAN -->
     <div id="page-ujian" class="page-section">
-      <!-- Panel Admin Pusat: Buat Jadwal Sesi + Pilih Paket Soal + Jam Mulai/Selesai -->
       <div id="panel-jadwal-pusat" class="card p-3 shadow-sm mb-4" style="display:none;">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h5 class="mb-0"><i class="fa fa-clock text-primary mr-1"></i> Pengaturan Jadwal &amp; Paket Soal Ujian (Admin Pusat)</h5>
@@ -305,7 +304,6 @@
       </div>
 
       <div class="row">
-        <!-- Kiri: Admin Sekolah Centang Jadwal Aktif dari Pusat -> Muncul Token -->
         <div class="col-md-5 mb-3">
           <div class="card p-3 shadow-sm">
             <h5>Centang Ujian Aktif &amp; Terbitkan Token</h5>
@@ -351,7 +349,6 @@
           </div>
         </div>
 
-        <!-- Kanan: Daftar Jadwal Pusat & Token Ujian Aktif -->
         <div class="col-md-7 mb-3">
           <div class="card p-3 shadow-sm mb-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -396,7 +393,7 @@
       </div>
     </div>
 
-    <!-- UPLOAD SOAL (LANGSUNG IMPORT CSV, TANPA FORM SATUAN) -->
+    <!-- UPLOAD SOAL -->
     <div id="page-soal" class="page-section">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <div>
@@ -504,7 +501,7 @@
       </div>
     </div>
 
-    <!-- ADMIN SEKOLAH (KHUSUS ADMIN PUSAT - LANGSUNG IMPORT CSV, TANPA FORM TAMBAH/EDIT) -->
+    <!-- ADMIN SEKOLAH (KHUSUS ADMIN PUSAT - LANGSUNG IMPORT CSV) -->
     <div id="page-adminsekolah" class="page-section">
       <div class="row">
         <div class="col-lg-4 mb-3">
@@ -567,7 +564,6 @@
 
 <script>
   let adminSession = JSON.parse(sessionStorage.getItem("admin_session") || "{}");
-  let adminToken = sessionStorage.getItem("admin_token") || "";
   let ALL_SISWA = [];
   let ALL_HASIL = [];
   let ALL_SOAL = [];
@@ -575,13 +571,30 @@
   let ALL_ADMIN_USERS = [];
 
   function isAdminPusat() {
-    return adminSession.role === "PUSAT";
+    return (adminSession.role || "PUSAT") === "PUSAT";
   }
 
-  function adminHeaders(withJson = false) {
-    const h = { "x-admin-token": adminToken };
-    if (withJson) h["Content-Type"] = "application/json";
-    return h;
+  function buildApiUrl(action) {
+    const params = new URLSearchParams({ action });
+    if (adminSession.role) params.set("role", adminSession.role);
+    if (adminSession.sekolah) params.set("sekolah", adminSession.sekolah);
+    if (adminSession.username) params.set("username", adminSession.username);
+    const perms = adminSession.permissions || {};
+    if (perms.canUploadSoal !== undefined) params.set("canUploadSoal", String(perms.canUploadSoal));
+    if (perms.canManageSiswa !== undefined) params.set("canManageSiswa", String(perms.canManageSiswa));
+    if (perms.canResetSiswa !== undefined) params.set("canResetSiswa", String(perms.canResetSiswa));
+    if (perms.canExportNilai !== undefined) params.set("canExportNilai", String(perms.canExportNilai));
+    return `/api/ujian?${params.toString()}`;
+  }
+
+  function postPayload(extra = {}) {
+    return {
+      role: adminSession.role || "PUSAT",
+      sekolah: adminSession.sekolah || "",
+      username: adminSession.username || "admin",
+      ...(adminSession.permissions || {}),
+      ...extra
+    };
   }
 
   function escapeHtml(str) {
@@ -609,7 +622,7 @@
   }
 
   $(document).ready(function() {
-    if (adminSession.username && adminSession.role && adminToken) {
+    if (adminSession.username) {
       showPanel();
     } else {
       showLogin();
@@ -630,7 +643,7 @@
     const perms = adminSession.permissions || {};
 
     $("#sidebarRoleBadge").text(pusat ? "Admin Pusat" : "Admin Sekolah");
-    $("#topUserInfo").text(`${adminSession.namaAdmin || adminSession.username} (${adminSession.role})`);
+    $("#topUserInfo").text(`${adminSession.namaAdmin || adminSession.username} (${adminSession.role || "PUSAT"})`);
     $("#topSchoolInfo").text(pusat ? "Akses Seluruh Sekolah" : (adminSession.sekolah || "-"));
 
     if (pusat) {
@@ -673,18 +686,19 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "login_admin", username, password })
     })
-    .then(r => r.json())
-    .then(res => {
+    .then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data };
+    })
+    .then(({ ok, status, data }) => {
       $("#btnAdminLogin").prop("disabled", false).html('<i class="fa fa-sign-in-alt mr-1"></i> Masuk ke Panel Admin');
-      if (res.status === "SUCCESS" && res.authToken && res.data) {
-        adminSession = res.data;
-        adminToken = res.authToken;
+      if (ok && data.status === "SUCCESS" && data.data) {
+        adminSession = data.data;
         sessionStorage.setItem("admin_session", JSON.stringify(adminSession));
-        sessionStorage.setItem("admin_token", adminToken);
         $("#admPassword").val("");
         showPanel();
       } else {
-        Swal.fire("Login Gagal", res.data || "Akun admin tidak ditemukan.", "error");
+        Swal.fire("Login Gagal", data.data || data.error || `Gagal login (HTTP ${status})`, "error");
       }
     })
     .catch(() => {
@@ -697,18 +711,8 @@
     sessionStorage.removeItem("admin_session");
     sessionStorage.removeItem("admin_token");
     adminSession = {};
-    adminToken = "";
     ALL_SISWA = [];
     showLogin();
-  }
-
-  function handleAuthStatus(res) {
-    if (res.status === 401 || res.status === 403) {
-      logoutAdmin();
-      Swal.fire("Sesi Berakhir", "Silakan login ulang.", "info");
-      return true;
-    }
-    return false;
   }
 
   function showPage(pageId, el) {
@@ -764,10 +768,10 @@
 
   // DASHBOARD
   function loadDashboard() {
-    fetch("/api/ujian?action=getDashboardData", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getDashboardData"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
+        if (!res || res.status === "ERROR") return;
         $("#stat-siswa").text(res.totalSiswa || 0);
         $("#stat-online").text(res.siswaOnline || 0);
         $("#stat-ujian").text(res.ujianAktif || 0);
@@ -779,10 +783,9 @@
   function loadSiswa() {
     const colspan = isAdminPusat() ? 9 : 8;
     $("#listSiswa").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat data...</td></tr>`);
-    fetch("/api/ujian?action=getAllSiswa", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getAllSiswa"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
         ALL_SISWA = (Array.isArray(res) ? res : []).map(s => ({
           ...s,
           jenisKelamin: normalizeGender(s.jenisKelamin ?? s.jenis_kelamin ?? ""),
@@ -841,16 +844,16 @@
 
   function updateRuangSiswa(studentId, gelombang, sesi, ruangBaru) {
     const ruangClean = normalizeRuang(ruangBaru);
-    fetch("/api/ujian?action=updateSiswaSesi", {
+    fetch(buildApiUrl("updateSiswaSesi"), {
       method: "POST",
-      headers: adminHeaders(true),
-      body: JSON.stringify({ studentId, gelombang, sesi, ruang: ruangClean })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postPayload({ studentId, gelombang, sesi, ruang: ruangClean }))
     })
     .then(r => r.json())
     .then(res => {
       if (res.status === "SUCCESS") {
         const target = ALL_SISWA.find(x => String(x.studentId) === String(studentId));
-        if (target) { target.ruang = ruangClean; }
+        if (target) target.ruang = ruangClean;
       } else {
         Swal.fire("Gagal", res.error || "Gagal memperbarui ruang.", "error");
       }
@@ -876,10 +879,10 @@
         return Swal.fire("Gagal", "File CSV kosong.", "error");
       }
       Swal.fire({ title: "Mengimpor Siswa...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      fetch("/api/ujian?action=saveSiswaBatch", {
+      fetch(buildApiUrl("saveSiswaBatch"), {
         method: "POST",
-        headers: adminHeaders(true),
-        body: JSON.stringify({ students: rows, defaultSekolah: adminSession.sekolah || "" })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(postPayload({ students: rows, defaultSekolah: adminSession.sekolah || "" }))
       })
       .then(r => r.json())
       .then(res => {
@@ -899,10 +902,9 @@
   function loadAktif() {
     const colspan = isAdminPusat() ? 9 : 8;
     $("#listAktif").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat data...</td></tr>`);
-    fetch("/api/ujian?action=getAllSiswa", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getAllSiswa"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
         ALL_SISWA = (Array.isArray(res) ? res : []).map(s => ({
           ...s,
           jenisKelamin: normalizeGender(s.jenisKelamin ?? s.jenis_kelamin ?? ""),
@@ -972,10 +974,10 @@
       confirmButtonText: "Ya, Reset"
     }).then(r => {
       if (!r.isConfirmed) return;
-      fetch("/api/ujian?action=resetSesiSiswa", {
+      fetch(buildApiUrl("resetSesiSiswa"), {
         method: "POST",
-        headers: adminHeaders(true),
-        body: JSON.stringify({ studentId })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(postPayload({ studentId }))
       })
       .then(res => res.json())
       .then(res => {
@@ -989,17 +991,17 @@
     });
   }
 
-  // KELOLA UJIAN: JADWAL PUSAT + CENTANG SEKOLAH + TOKEN
+  // KELOLA UJIAN
   function initUjian() {
-    fetch("/api/ujian?action=getDaftarSoal", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getDaftarSoal"))
+      .then(r => r.json())
       .then(res => {
         ALL_SOAL = Array.isArray(res) ? res : [];
         populateKelasJadwal();
       });
 
-    fetch("/api/ujian?action=getAllSiswa", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getAllSiswa"))
+      .then(r => r.json())
       .then(res => {
         ALL_SISWA = Array.isArray(res) ? res : [];
         if (isAdminPusat()) {
@@ -1057,7 +1059,7 @@
   }
 
   function simpanJadwalPusat() {
-    const payload = {
+    const payload = postPayload({
       judulSesi: $("#jdw-judul").val(),
       jenisUjian: $("#jdw-jenis").val(),
       kelas: $("#jdw-kelas").val(),
@@ -1069,11 +1071,11 @@
       mulaiAt: $("#jdw-mulai").val(),
       selesaiAt: $("#jdw-selesai").val(),
       aktifPusat: true
-    };
+    });
 
-    fetch("/api/ujian?action=simpanJadwalPusat", {
+    fetch(buildApiUrl("simpanJadwalPusat"), {
       method: "POST",
-      headers: adminHeaders(true),
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     })
     .then(r => r.json())
@@ -1089,10 +1091,9 @@
   }
 
   function loadJadwalDanToken() {
-    fetch("/api/ujian?action=getJadwalPusat", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getJadwalPusat"))
+      .then(r => r.json())
       .then(list => {
-        if (!list) return;
         ALL_JADWAL = Array.isArray(list) ? list : [];
         renderJadwalCentang();
         renderTabelJadwalPusat();
@@ -1160,10 +1161,10 @@
   }
 
   function toggleJadwalPusat(id, nextAktif) {
-    fetch("/api/ujian?action=setStatusJadwalPusat", {
+    fetch(buildApiUrl("setStatusJadwalPusat"), {
       method: "POST",
-      headers: adminHeaders(true),
-      body: JSON.stringify({ id, aktifPusat: nextAktif })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postPayload({ id, aktifPusat: nextAktif }))
     })
     .then(r => r.json())
     .then(() => {
@@ -1181,10 +1182,10 @@
       confirmButtonText: "Ya, Hapus"
     }).then(r => {
       if (!r.isConfirmed) return;
-      fetch("/api/ujian?action=hapusJadwalPusat", {
+      fetch(buildApiUrl("hapusJadwalPusat"), {
         method: "POST",
-        headers: adminHeaders(true),
-        body: JSON.stringify({ id })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(postPayload({ id }))
       }).then(() => {
         loadJadwalDanToken();
         loadDashboard();
@@ -1258,14 +1259,14 @@
 
     const sekolahTarget = isAdminPusat() ? $("#uj-sekolah").val() : adminSession.sekolah;
 
-    fetch("/api/ujian?action=aktifkanTokenDariJadwal", {
+    fetch(buildApiUrl("aktifkanTokenDariJadwal"), {
       method: "POST",
-      headers: adminHeaders(true),
-      body: JSON.stringify({
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postPayload({
         jadwalId: jdw.id,
         selectedStudentIds,
         sekolahTarget
-      })
+      }))
     })
     .then(r => r.json())
     .then(res => {
@@ -1283,10 +1284,9 @@
   }
 
   function loadTabelRiwayat() {
-    fetch("/api/ujian?action=getRiwayatUjian", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getRiwayatUjian"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
         const rows = Array.isArray(res) ? res : [];
         if (rows.length === 0) {
           $("#boxTokenBaru").hide();
@@ -1316,7 +1316,7 @@
     $("#modalTokenTitle").text(token);
     $("#tbodyPesertaToken").html('<tr><td colspan="6" class="text-center">Memuat...</td></tr>');
     $("#modalPesertaToken").modal("show");
-    fetch(`/api/ujian?action=getPesertaByToken&token=${encodeURIComponent(token)}`, { headers: adminHeaders(false) })
+    fetch(`${buildApiUrl("getPesertaByToken")}&token=${encodeURIComponent(token)}`)
       .then(r => r.json())
       .then(list => {
         let html = "";
@@ -1329,10 +1329,10 @@
 
   function toggleUjian(token, status) {
     const next = status === "AKTIF" ? "NONAKTIF" : "AKTIF";
-    fetch("/api/ujian?action=setUjianStatus", {
+    fetch(buildApiUrl("setUjianStatus"), {
       method: "POST",
-      headers: adminHeaders(true),
-      body: JSON.stringify({ token, status: next })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postPayload({ token, status: next }))
     }).then(() => loadTabelRiwayat());
   }
 
@@ -1345,21 +1345,20 @@
       confirmButtonText: "Ya, Hapus"
     }).then(r => {
       if (!r.isConfirmed) return;
-      fetch("/api/ujian?action=hapusUjian", {
+      fetch(buildApiUrl("hapusUjian"), {
         method: "POST",
-        headers: adminHeaders(true),
-        body: JSON.stringify({ token })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(postPayload({ token }))
       }).then(() => loadTabelRiwayat());
     });
   }
 
-  // UPLOAD & KELOLA SOAL (IMPORT CSV)
+  // UPLOAD & KELOLA SOAL
   function loadSoal() {
     $("#listSoal").html("<tr><td colspan='6' class='text-center'>Memuat soal...</td></tr>");
-    fetch("/api/ujian?action=getDaftarSoal", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getDaftarSoal"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
         ALL_SOAL = Array.isArray(res) ? res : [];
         renderTabelSoal();
       });
@@ -1421,13 +1420,13 @@
         return Swal.fire("Gagal", "File CSV soal kosong.", "error");
       }
       Swal.fire({ title: "Mengimpor Soal...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      fetch("/api/ujian?action=uploadSoalBatch", {
+      fetch(buildApiUrl("uploadSoalBatch"), {
         method: "POST",
-        headers: adminHeaders(true),
-        body: JSON.stringify({
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(postPayload({
           soalList: rows,
           sekolahOwner: isAdminPusat() ? "PUSAT" : adminSession.sekolah
-        })
+        }))
       })
       .then(r => r.json())
       .then(res => {
@@ -1445,10 +1444,10 @@
 
   function hapusSoal(id) {
     if (!confirm("Hapus butir soal ini?")) return;
-    fetch("/api/ujian?action=hapusSoal", {
+    fetch(buildApiUrl("hapusSoal"), {
       method: "POST",
-      headers: adminHeaders(true),
-      body: JSON.stringify({ id })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postPayload({ id }))
     }).then(() => loadSoal());
   }
 
@@ -1456,10 +1455,9 @@
   function loadHasil() {
     const colspan = isAdminPusat() ? 9 : 8;
     $("#listHasil").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat hasil...</td></tr>`);
-    fetch("/api/ujian?action=getRekapHasil", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getRekapHasil"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
         ALL_HASIL = Array.isArray(res) ? res : [];
         filterTabelHasil();
       });
@@ -1516,12 +1514,11 @@
     downloadCsvFile("Rekap_Nilai_CBT.csv", csv);
   }
 
-  // ADMIN SEKOLAH (KHUSUS ADMIN PUSAT - LANGSUNG IMPORT CSV)
+  // ADMIN SEKOLAH (IMPORT CSV)
   function loadAdminUsers() {
-    fetch("/api/ujian?action=getAdminUsers", { headers: adminHeaders(false) })
-      .then(r => { if (handleAuthStatus(r)) return null; return r.json(); })
+    fetch(buildApiUrl("getAdminUsers"))
+      .then(r => r.json())
       .then(res => {
-        if (!res) return;
         ALL_ADMIN_USERS = Array.isArray(res) ? res : [];
         let html = "";
         ALL_ADMIN_USERS.forEach(u => {
@@ -1582,10 +1579,10 @@
         return Swal.fire("Gagal", "File CSV akun admin kosong.", "error");
       }
       Swal.fire({ title: "Mengimpor Akun Admin...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      fetch("/api/ujian?action=importAdminUsersBatch", {
+      fetch(buildApiUrl("importAdminUsersBatch"), {
         method: "POST",
-        headers: adminHeaders(true),
-        body: JSON.stringify({ admins: rows })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(postPayload({ admins: rows }))
       })
       .then(r => r.json())
       .then(res => {
@@ -1603,10 +1600,10 @@
 
   function deleteAdminUser(id) {
     if (!confirm("Hapus akun admin ini?")) return;
-    fetch("/api/ujian?action=deleteAdminUser", {
+    fetch(buildApiUrl("deleteAdminUser"), {
       method: "POST",
-      headers: adminHeaders(true),
-      body: JSON.stringify({ id })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postPayload({ id }))
     }).then(() => loadAdminUsers());
   }
 </script>
