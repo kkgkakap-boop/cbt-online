@@ -24,6 +24,34 @@ function randomCode(len = 6) {
   return out;
 }
 
+function generateAutoPassword() {
+  const sixDigits = Math.floor(100000 + Math.random() * 900000);
+  return `${sixDigits}*`;
+}
+
+function deriveSchoolCode(sekolahName, explicitIdSekolah) {
+  const cleanExplicit = String(explicitIdSekolah || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  if (cleanExplicit) return cleanExplicit;
+
+  const raw = String(sekolahName || "").trim().toUpperCase();
+  if (!raw) return "01";
+
+  // Ambil angka jika ada (misal: "UPTD SDN TOBAI TIMUR 1" -> "01", "SDN 2" -> "02")
+  const digits = raw.replace(/\D/g, "");
+  // Buat hash pendek 2 digit + angka sekolah agar unik antar sekolah
+  let hash = 0;
+  for (let i = 0; i < raw.length; i++) {
+    hash = (hash * 31 + raw.charCodeAt(i)) % 90 + 10; // 10..99
+  }
+  const suffixNum = digits ? digits.padStart(2, "0") : "01";
+  return `${hash}${suffixNum}`;
+}
+
+function sanitizeClassCode(kelas) {
+  const k = String(kelas || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return k || "0";
+}
+
 function isWithinTimeWindow(mulaiAt, selesaiAt, nowMs = Date.now()) {
   const startMs = mulaiAt ? new Date(mulaiAt).getTime() : -Infinity;
   const endMs = selesaiAt ? new Date(selesaiAt).getTime() : Infinity;
@@ -109,12 +137,13 @@ export default async function handler(req, res) {
       });
     }
 
-    // 2. DATA SISWA
+    // 2. DATA SISWA & IMPORT CSV OTOMATIS USERNAME/PASSWORD
     if (action === "getAllSiswa") {
       let q = supabase
         .from("siswa")
-        .select("student_id, nama, jenis_kelamin, tanggal_lahir, kelas, rombel, gelombang, sesi, ruang, sekolah, username, is_online")
-        .order("nama", { ascending: true });
+        .select("student_id, nama, jenis_kelamin, tanggal_lahir, kelas, rombel, gelombang, sesi, ruang, sekolah, username, password, is_online")
+        .order("kelas", { ascending: true })
+        .order("username", { ascending: true });
 
       if (!isPusat && adminSekolah) {
         q = q.eq("sekolah", adminSekolah);
@@ -135,6 +164,7 @@ export default async function handler(req, res) {
         ruang: s.ruang || "Ruang 1",
         sekolah: s.sekolah,
         username: s.username,
+        password: s.password || "-",
         isOnline: Boolean(s.is_online)
       }));
 
@@ -147,41 +177,65 @@ export default async function handler(req, res) {
       }
 
       const body = req.body || {};
-      const list = Array.isArray(body.students) ? body.students : body.student ? [body.student] : [];
+      const list = Array.isArray(body.students) ? body.students : [];
       if (list.length === 0) {
-        return res.status(400).json({ status: "ERROR", error: "Data siswa kosong." });
+        return res.status(400).json({ status: "ERROR", error: "File CSV siswa kosong atau header tidak terbaca." });
       }
 
+      // Ambil daftar id_sekolah dari admin_users bila sudah diset
+      const { data: adminRows } = await supabase.from("admin_users").select("sekolah, id_sekolah");
+      const schoolIdMap = new Map();
+      (adminRows || []).forEach((a) => {
+        if (a.sekolah && a.id_sekolah) {
+          schoolIdMap.set(String(a.sekolah).trim().toUpperCase(), String(a.id_sekolah).trim());
+        }
+      });
+
+      // Ambil semua siswa yang sudah ada untuk menghitung nomor urut berikutnya per (sekolah + kelas)
+      const { data: existingSiswa } = await supabase
+        .from("siswa")
+        .select("id, student_id, nama, kelas, sekolah, username");
+
+      const existingByKey = new Map();
+      const seqCounterBySchoolClass = new Map();
+
+      (existingSiswa || []).forEach((s) => {
+        const sekKey = String(s.sekolah || "").trim().toUpperCase();
+        const klsKey = sanitizeClassCode(s.kelas);
+        const namaKey = String(s.nama || "").trim().toUpperCase();
+        existingByKey.set(`${sekKey}|${klsKey}|${namaKey}`, s);
+
+        const scKey = `${sekKey}|${klsKey}`;
+        seqCounterBySchoolClass.set(scKey, (seqCounterBySchoolClass.get(scKey) || 0) + 1);
+      });
+
+      const tahun = String(new Date().getFullYear());
       let insertedCount = 0;
       let updatedCount = 0;
       const errors = [];
 
       for (let i = 0; i < list.length; i++) {
         const row = list[i] || {};
-        const nama = String(row.nama || row.nama_lengkap || "").trim();
-        const kelas = String(row.kelas || "").trim();
-        const username = String(row.username || "").trim();
-        const password = String(row.password || "siswa123").trim() || "siswa123";
-        const jenisKelamin = String(row.jenis_kelamin || row.jk || "-").trim() || "-";
-        const tanggalLahir = String(row.tanggal_lahir || row.tgl_lahir || "-").trim() || "-";
-        const rombel = String(row.rombel || "-").trim() || "-";
-        const gelombang = String(row.gelombang || "1").trim() || "1";
-        const sesi = String(row.sesi || "1").trim() || "1";
-        const ruang = String(row.ruang || "Ruang 1").trim() || "Ruang 1";
-        const sekolah = !isPusat && adminSekolah
-          ? adminSekolah
-          : String(row.sekolah || body.defaultSekolah || "").trim();
+        const nama = String(row.nama || row.nama_lengkap || row.nama_siswa || row.peserta || "").trim();
+        const kelasRaw = String(row.kelas || row.kls || row.tingkat || "").trim();
 
-        if (!nama || !kelas || !username || !sekolah) {
-          errors.push(`Baris ${i + 1}: nama, kelas, username, dan sekolah wajib diisi.`);
+        if (!nama || !kelasRaw) {
+          errors.push(`Baris ${i + 1}: nama atau kelas kosong.`);
           continue;
         }
 
-        const { data: existing } = await supabase
-          .from("siswa")
-          .select("id, student_id")
-          .eq("username", username)
-          .maybeSingle();
+        const jenisKelamin = String(row.jenis_kelamin || row.jk || row.gender || "-").trim() || "-";
+        const tanggalLahir = String(row.tanggal_lahir || row.tgl_lahir || row.ttl || "-").trim() || "-";
+        const rombel = String(row.rombel || row.sub_kelas || "-").trim() || "-";
+
+        const sekolah = !isPusat && adminSekolah
+          ? adminSekolah
+          : String(row.sekolah || row.nama_sekolah || body.defaultSekolah || adminSekolah || "SEKOLAH_UMUM").trim();
+
+        const sekUpper = sekolah.toUpperCase();
+        const klsCode = sanitizeClassCode(kelasRaw);
+        const lookupKey = `${sekUpper}|${klsCode}|${nama.toUpperCase()}`;
+        const existing = existingByKey.get(lookupKey);
 
         if (existing) {
           const { error: updErr } = await supabase
@@ -190,38 +244,51 @@ export default async function handler(req, res) {
               nama,
               jenis_kelamin: jenisKelamin,
               tanggal_lahir: tanggalLahir,
-              kelas,
+              kelas: kelasRaw,
               rombel,
-              gelombang,
-              sesi,
-              ruang,
-              sekolah,
-              password
+              sekolah
             })
             .eq("id", existing.id);
 
           if (updErr) errors.push(`Baris ${i + 1}: ${updErr.message}`);
           else updatedCount++;
         } else {
-          const studentId = String(row.student_id || row.id || `SW-${randomCode(6)}`);
+          const scKey = `${sekUpper}|${klsCode}`;
+          const nextSeq = (seqCounterBySchoolClass.get(scKey) || 0) + 1;
+          seqCounterBySchoolClass.set(scKey, nextSeq);
+
+          const explicitIdSek = row.id_sekolah || schoolIdMap.get(sekUpper) || "";
+          const idSekolahCode = deriveSchoolCode(sekolah, explicitIdSek);
+          const urutStr = String(nextSeq).padStart(3, "0");
+
+          // Format Username: D + Tahun + idsekolah + Kelas + no urut (contoh: D202612016001)
+          const autoUsername = `D${tahun}${idSekolahCode}${klsCode}${urutStr}`;
+          // Format Password: 6 angka + * (contoh: 482910*)
+          const autoPassword = generateAutoPassword();
+          const studentId = `SW-${randomCode(6)}`;
+
           const { error: insErr } = await supabase.from("siswa").insert({
             student_id: studentId,
             nama,
             jenis_kelamin: jenisKelamin,
             tanggal_lahir: tanggalLahir,
-            kelas,
+            kelas: kelasRaw,
             rombel,
-            gelombang,
-            sesi,
-            ruang,
+            gelombang: "1",
+            sesi: "1",
+            ruang: "Ruang 1",
             sekolah,
-            username,
-            password,
+            username: autoUsername,
+            password: autoPassword,
             is_online: false
           });
 
-          if (insErr) errors.push(`Baris ${i + 1}: ${insErr.message}`);
-          else insertedCount++;
+          if (insErr) {
+            errors.push(`Baris ${i + 1} (${nama}): ${insErr.message}`);
+          } else {
+            insertedCount++;
+            existingByKey.set(lookupKey, { id: 0, student_id: studentId, username: autoUsername });
+          }
         }
       }
 
@@ -233,11 +300,39 @@ export default async function handler(req, res) {
       });
     }
 
+    // Menu Kelola Siswa: Centang massal atur Gelombang, Sesi, dan Ruang
+    if (action === "bulkUpdateKelolaSiswa") {
+      if (!isPusat && !perms.canManageSiswa) {
+        return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak kelola siswa." });
+      }
+
+      const { studentIds, gelombang, sesi, ruang } = req.body || {};
+      const ids = Array.isArray(studentIds) ? studentIds.filter(Boolean) : [];
+      if (ids.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 siswa." });
+      }
+
+      const updateFields = {};
+      if (gelombang !== undefined && gelombang !== "") updateFields.gelombang = String(gelombang).trim();
+      if (sesi !== undefined && sesi !== "") updateFields.sesi = String(sesi).trim();
+      if (ruang !== undefined && ruang !== "") updateFields.ruang = String(ruang).trim();
+
+      if (Object.keys(updateFields).length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Pilih minimal satu pengaturan (Gelombang / Sesi / Ruang)." });
+      }
+
+      let q = supabase.from("siswa").update(updateFields).in("student_id", ids);
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
+
+      const { error } = await q;
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+
+      return res.status(200).json({ status: "SUCCESS", updated: ids.length });
+    }
+
     if (action === "updateSiswaSesi") {
       const { studentId, gelombang, sesi, ruang } = req.body || {};
-      if (!studentId) {
-        return res.status(400).json({ status: "ERROR", error: "studentId wajib diisi." });
-      }
+      if (!studentId) return res.status(400).json({ status: "ERROR", error: "studentId wajib diisi." });
 
       const updateFields = {};
       if (gelombang !== undefined) updateFields.gelombang = String(gelombang);
@@ -267,7 +362,127 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 3. BANK SOAL
+    if (action === "hapusSiswa") {
+      if (!isPusat && !perms.canManageSiswa) {
+        return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak hapus siswa." });
+      }
+      const { studentId } = req.body || {};
+      if (!studentId) return res.status(400).json({ status: "ERROR", error: "studentId wajib diisi." });
+
+      await supabase.from("kelompok_tes_peserta").delete().eq("student_id", studentId);
+      await supabase.from("sesi_ujian_peserta").delete().eq("student_id", studentId);
+
+      let q = supabase.from("siswa").delete().eq("student_id", studentId);
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
+
+      const { error } = await q;
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+      return res.status(200).json({ status: "SUCCESS" });
+    }
+
+    // 3. MENU BARU: KELOMPOK TES
+    if (action === "getKelompokTes") {
+      let q = supabase.from("kelompok_tes").select("*").order("created_at", { ascending: false });
+      if (!isPusat && adminSekolah) {
+        q = q.eq("sekolah", adminSekolah);
+      }
+      const { data: groups, error } = await q;
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+
+      const { data: links } = await supabase.from("kelompok_tes_peserta").select("kelompok_id, student_id");
+      const mapMembers = new Map();
+      (links || []).forEach((l) => {
+        const gid = Number(l.kelompok_id);
+        if (!mapMembers.has(gid)) mapMembers.set(gid, []);
+        mapMembers.get(gid).push(l.student_id);
+      });
+
+      const enriched = (groups || []).map((g) => {
+        const memberIds = mapMembers.get(Number(g.id)) || [];
+        return {
+          ...g,
+          studentIds: memberIds,
+          jumlahPeserta: memberIds.length
+        };
+      });
+
+      return res.status(200).json(enriched);
+    }
+
+    if (action === "simpanKelompokTes") {
+      const { id, namaKelompok, kelas, keterangan, studentIds, sekolahTarget } = req.body || {};
+      const namaClean = String(namaKelompok || "").trim();
+      const kelasClean = String(kelas || "").trim();
+      const ids = Array.isArray(studentIds) ? [...new Set(studentIds.filter(Boolean))] : [];
+
+      if (!namaClean || !kelasClean) {
+        return res.status(400).json({ status: "ERROR", error: "Nama kelompok tes dan kelas wajib diisi." });
+      }
+      if (ids.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 siswa untuk dimasukkan ke kelompok tes." });
+      }
+
+      const sekolahOwner = !isPusat && adminSekolah
+        ? adminSekolah
+        : String(sekolahTarget || adminSekolah || "PUSAT").trim();
+
+      let kelompokId = id ? Number(id) : null;
+
+      if (kelompokId) {
+        const { error: uErr } = await supabase
+          .from("kelompok_tes")
+          .update({
+            nama_kelompok: namaClean,
+            kelas: kelasClean,
+            sekolah: sekolahOwner,
+            keterangan: String(keterangan || "").trim()
+          })
+          .eq("id", kelompokId);
+
+        if (uErr) return res.status(500).json({ status: "ERROR", error: uErr.message });
+        await supabase.from("kelompok_tes_peserta").delete().eq("kelompok_id", kelompokId);
+      } else {
+        const { data: created, error: iErr } = await supabase
+          .from("kelompok_tes")
+          .insert({
+            nama_kelompok: namaClean,
+            kelas: kelasClean,
+            sekolah: sekolahOwner,
+            keterangan: String(keterangan || "").trim(),
+            created_by: adminUser
+          })
+          .select()
+          .single();
+
+        if (iErr) return res.status(500).json({ status: "ERROR", error: iErr.message });
+        kelompokId = created.id;
+      }
+
+      const memberRows = ids.map((sid) => ({
+        kelompok_id: kelompokId,
+        student_id: String(sid)
+      }));
+
+      const { error: mErr } = await supabase.from("kelompok_tes_peserta").insert(memberRows);
+      if (mErr) return res.status(500).json({ status: "ERROR", error: mErr.message });
+
+      return res.status(200).json({ status: "SUCCESS", id: kelompokId, jumlahPeserta: ids.length });
+    }
+
+    if (action === "hapusKelompokTes") {
+      const { id } = req.body || {};
+      if (!id) return res.status(400).json({ status: "ERROR", error: "ID kelompok tes wajib diisi." });
+
+      await supabase.from("kelompok_tes_peserta").delete().eq("kelompok_id", id);
+      let q = supabase.from("kelompok_tes").delete().eq("id", id);
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
+
+      const { error } = await q;
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+      return res.status(200).json({ status: "SUCCESS" });
+    }
+
+    // 4. BANK SOAL
     if (action === "getDaftarSoal") {
       let q = supabase.from("bank_soal").select("*").order("kelas", { ascending: true }).order("nomor_urut", { ascending: true });
       if (!isPusat && adminSekolah) {
@@ -342,7 +557,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 4. KELOLA JADWAL PUSAT & AKTIVASI TOKEN SEKOLAH
+    // 5. KELOLA JADWAL PUSAT & AKTIVASI TOKEN SEKOLAH (VIA KELOMPOK TES)
     if (action === "getJadwalPusat") {
       const { data: jadwalList, error } = await supabase
         .from("jadwal_ujian_pusat")
@@ -483,8 +698,9 @@ export default async function handler(req, res) {
     }
 
     if (action === "aktifkanTokenDariJadwal") {
-      const { jadwalId, selectedStudentIds, sekolahTarget } = req.body || {};
-      if (!jadwalId) return res.status(400).json({ status: "ERROR", error: "jadwalId wajib diisi." });
+      const { jadwalId, kelompokId, sekolahTarget } = req.body || {};
+      if (!jadwalId) return res.status(400).json({ status: "ERROR", error: "Pilih jadwal ujian aktif terlebih dahulu." });
+      if (!kelompokId) return res.status(400).json({ status: "ERROR", error: "Pilih Kelompok Tes terlebih dahulu." });
 
       const { data: jadwal, error: jErr } = await supabase
         .from("jadwal_ujian_pusat")
@@ -504,14 +720,19 @@ export default async function handler(req, res) {
         return res.status(400).json({ status: "ERROR", error: "Di luar rentang jam aktif ujian. Token tidak aktif." });
       }
 
-      const targetSekolah = isPusat ? String(sekolahTarget || "PUSAT").trim() || "PUSAT" : String(adminSekolah || "").trim();
-      const studentIds = Array.isArray(selectedStudentIds) ? selectedStudentIds.filter(Boolean) : [];
+      const { data: members } = await supabase
+        .from("kelompok_tes_peserta")
+        .select("student_id")
+        .eq("kelompok_id", kelompokId);
 
+      const studentIds = (members || []).map((m) => m.student_id).filter(Boolean);
       if (studentIds.length === 0) {
-        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 peserta ujian." });
+        return res.status(400).json({ status: "ERROR", error: "Kelompok Tes yang dipilih belum memiliki peserta. Atur di menu Kelompok Tes." });
       }
 
+      const targetSekolah = isPusat ? String(sekolahTarget || "PUSAT").trim() || "PUSAT" : String(adminSekolah || "").trim();
       const tokenKode = randomCode(6);
+
       const { data: sesiRow, error: sErr } = await supabase
         .from("sesi_ujian")
         .insert({
@@ -653,7 +874,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 5. REKAP HASIL UJIAN
+    // 6. REKAP HASIL UJIAN
     if (action === "getRekapHasil") {
       let q = supabase.from("hasil_ujian").select("*").order("waktu_selesai", { ascending: false });
       if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
@@ -675,12 +896,12 @@ export default async function handler(req, res) {
       return res.status(200).json(mapped);
     }
 
-    // 6. MANAJEMEN ADMIN SEKOLAH (KHUSUS ADMIN PUSAT - IMPORT / EXPORT CSV)
+    // 7. MANAJEMEN ADMIN SEKOLAH (KHUSUS ADMIN PUSAT - IMPORT / EXPORT CSV)
     if (action === "getAdminUsers") {
       if (!isPusat) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
       const { data, error } = await supabase
         .from("admin_users")
-        .select("id, username, nama_admin, role, sekolah, can_upload_soal, can_manage_siswa, can_reset_siswa, can_export_nilai")
+        .select("id, username, nama_admin, role, sekolah, id_sekolah, can_upload_soal, can_manage_siswa, can_reset_siswa, can_export_nilai")
         .order("id", { ascending: true });
 
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -701,6 +922,7 @@ export default async function handler(req, res) {
         const username = String(r.username || "").trim();
         const role = String(r.role || "SEKOLAH").trim().toUpperCase() === "PUSAT" ? "PUSAT" : "SEKOLAH";
         const sekolah = role === "PUSAT" ? "" : String(r.sekolah || "").trim();
+        const idSekolah = String(r.id_sekolah || String(i + 1).padStart(2, "0")).trim();
         const namaAdmin = String(r.nama_admin || r.nama || username).trim();
         const password = String(r.password || "").trim();
 
@@ -717,6 +939,7 @@ export default async function handler(req, res) {
           nama_admin: namaAdmin,
           role,
           sekolah,
+          id_sekolah: idSekolah,
           can_upload_soal: parseBoolean(r.can_upload_soal, false),
           can_manage_siswa: parseBoolean(r.can_manage_siswa, true),
           can_reset_siswa: parseBoolean(r.can_reset_siswa, true),
