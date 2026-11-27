@@ -53,7 +53,6 @@ function sanitizeClassCode(kelas) {
 function parseDateMs(val) {
   if (!val) return NaN;
   const s = String(val).trim();
-  // Jika string ISO/timestamp tidak memiliki Z atau offset zona waktu, anggap WIB (+07:00)
   if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
     const isoWib = s.replace(" ", "T") + "+07:00";
     return new Date(isoWib).getTime();
@@ -115,6 +114,159 @@ export default async function handler(req, res) {
   await syncExpiredSchedules();
 
   try {
+    // 0A. SISWA: AMBIL MATA PELAJARAN AKTIF
+    if (action === "getActiveMapel") {
+      const kelasSiswa = String(req.query.kelas || "").trim().toLowerCase();
+      const sekolahSiswa = String(req.query.sekolah || "").trim().toLowerCase();
+      const nowMs = Date.now();
+
+      const { data: sesiRows } = await supabase.from("sesi_ujian").select("*");
+      const { data: jadwalRows } = await supabase.from("jadwal_ujian_pusat").select("*");
+      const jadwalMap = new Map((jadwalRows || []).map((j) => [Number(j.id), j]));
+
+      const mapelSet = new Set();
+
+      (sesiRows || []).forEach((su) => {
+        if (String(su.status || "").toUpperCase() !== "AKTIF") return;
+        const parent = jadwalMap.get(Number(su.jadwal_id));
+        if (parent && (!parent.aktif_pusat || !isWithinTimeWindow(parent.mulai_at, parent.selesai_at, nowMs))) {
+          return;
+        }
+        if (!isWithinTimeWindow(su.mulai_at, su.selesai_at, nowMs)) return;
+
+        const cocokKelas = !kelasSiswa || String(su.kelas || "").trim().toLowerCase() === kelasSiswa;
+        const targetSek = String(su.sekolah_target || "").trim().toLowerCase();
+        const cocokSekolah =
+          !sekolahSiswa ||
+          !targetSek ||
+          targetSek === "pusat" ||
+          targetSek === sekolahSiswa ||
+          targetSek.includes(sekolahSiswa) ||
+          sekolahSiswa.includes(targetSek);
+
+        if (cocokKelas && cocokSekolah && su.mapel) {
+          mapelSet.add(String(su.mapel).trim());
+        }
+      });
+
+      if (mapelSet.size === 0) {
+        (jadwalRows || []).forEach((jdw) => {
+          if (!jdw.aktif_pusat) return;
+          if (!isWithinTimeWindow(jdw.mulai_at, jdw.selesai_at, nowMs)) return;
+          const cocokKelas = !kelasSiswa || String(jdw.kelas || "").trim().toLowerCase() === kelasSiswa;
+          if (cocokKelas && jdw.mapel) {
+            mapelSet.add(String(jdw.mapel).trim());
+          }
+        });
+      }
+
+      return res.status(200).json([...mapelSet]);
+    }
+
+    // 0B. SISWA: VALIDASI TOKEN & MASUK UJIAN
+    if (action === "checkToken") {
+      const body = req.body || {};
+      const tokenInput = String(body.token || "").trim().toUpperCase();
+      const mapelInput = String(body.mapel || "").trim();
+      const kelasInput = String(body.kelas || "").trim();
+      const sekolahInput = String(body.sekolah || "").trim();
+      const usernameInput = String(body.username || "").trim();
+      const studentIdInput = String(body.studentId || "").trim();
+      const nowMs = Date.now();
+
+      if (!tokenInput || !mapelInput) {
+        return res.status(400).json({ status: "ERROR", data: "Token dan mata pelajaran wajib diisi." });
+      }
+
+      const { data: sesiMatch, error: sErr } = await supabase
+        .from("sesi_ujian")
+        .select("*")
+        .ilike("token", tokenInput)
+        .eq("status", "AKTIF")
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (sErr || !sesiMatch) {
+        return res.status(200).json({ status: "ERROR", data: "Token tidak valid atau belum diaktifkan." });
+      }
+
+      if (String(sesiMatch.mapel || "").trim().toLowerCase() !== mapelInput.toLowerCase()) {
+        return res.status(200).json({ status: "ERROR", data: `Token ini untuk mata pelajaran ${sesiMatch.mapel}, bukan ${mapelInput}.` });
+      }
+
+      if (!isWithinTimeWindow(sesiMatch.mulai_at, sesiMatch.selesai_at, nowMs)) {
+        return res.status(200).json({ status: "ERROR", data: "Di luar rentang waktu aktif ujian." });
+      }
+
+      if (sesiMatch.jadwal_id) {
+        const { data: parentJadwal } = await supabase
+          .from("jadwal_ujian_pusat")
+          .select("aktif_pusat, mulai_at, selesai_at")
+          .eq("id", sesiMatch.jadwal_id)
+          .maybeSingle();
+
+        if (parentJadwal && (!parentJadwal.aktif_pusat || !isWithinTimeWindow(parentJadwal.mulai_at, parentJadwal.selesai_at, nowMs))) {
+          return res.status(200).json({ status: "ERROR", data: "Jadwal pusat untuk token ini sedang tidak aktif." });
+        }
+      }
+
+      let siswaRow = null;
+      if (usernameInput) {
+        const { data } = await supabase.from("siswa").select("*").eq("username", usernameInput).maybeSingle();
+        siswaRow = data;
+      } else if (studentIdInput) {
+        const { data } = await supabase.from("siswa").select("*").eq("student_id", studentIdInput).maybeSingle();
+        siswaRow = data;
+      }
+
+      const finalStudentId = siswaRow?.student_id || studentIdInput || "";
+      const finalNama = siswaRow?.nama || usernameInput || "Peserta";
+      const finalKelas = siswaRow?.kelas || kelasInput || sesiMatch.kelas || "";
+      const finalSekolah = siswaRow?.sekolah || sekolahInput || sesiMatch.sekolah_target || "";
+
+      if (finalStudentId) {
+        const { data: pesertaList } = await supabase
+          .from("sesi_ujian_peserta")
+          .select("student_id")
+          .eq("token", sesiMatch.token);
+
+        if (Array.isArray(pesertaList) && pesertaList.length > 0) {
+          const terdaftar = pesertaList.some((p) => String(p.student_id) === String(finalStudentId));
+          if (!terdaftar) {
+            return res.status(200).json({ status: "ERROR", data: "Akun siswa belum terdaftar pada kelompok/sesi token ini." });
+          }
+        }
+      }
+
+      const updateSiswaPayload = { is_online: true };
+      if (body.jenisKelamin) updateSiswaPayload.jenis_kelamin = String(body.jenisKelamin).trim();
+      if (body.tanggalLahir) updateSiswaPayload.tanggal_lahir = String(body.tanggalLahir).trim();
+      if (finalStudentId) {
+        await supabase.from("siswa").update(updateSiswaPayload).eq("student_id", finalStudentId);
+      }
+
+      return res.status(200).json({
+        status: "SUCCESS",
+        data: {
+          token: sesiMatch.token,
+          studentId: finalStudentId,
+          username: siswaRow?.username || usernameInput || "",
+          nama: finalNama,
+          kelas: finalKelas,
+          sekolah: finalSekolah,
+          jenisUjian: sesiMatch.jenis_ujian || "TKA",
+          mapel: sesiMatch.mapel,
+          paketSoal: sesiMatch.paket_soal || "PAKET_UTAMA",
+          gelombang: sesiMatch.gelombang || "1",
+          sesi: sesiMatch.sesi || "1",
+          durasi: sesiMatch.durasi || 60,
+          mulaiAt: sesiMatch.mulai_at,
+          selesaiAt: sesiMatch.selesai_at
+        }
+      });
+    }
+
     // 1. DASHBOARD
     if (action === "getDashboardData") {
       let siswaQuery = supabase.from("siswa").select("*");
