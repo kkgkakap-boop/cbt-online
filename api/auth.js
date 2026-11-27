@@ -2,7 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { signToken } from './_authHelper.js';
 
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 const loginAttempts = new Map();
 const MAX_ATTEMPTS = 15;
@@ -20,9 +22,34 @@ function checkRateLimit(ip) {
   return true;
 }
 
+async function verifyAndUpgradePassword(rawPass, storedPass, tableName, idColumn, idValue) {
+  if (!storedPass) return false;
+  const isBcrypt = /^\$2[aby]\$\d{2}\$/.test(storedPass);
+
+  if (isBcrypt) {
+    return bcrypt.compare(rawPass, storedPass);
+  }
+
+  // Jika di database sempat diisi password teks polos (misal 'admin123'), cocokkan lalu hash otomatis
+  if (rawPass === storedPass && supabase) {
+    const newHash = await bcrypt.hash(rawPass, 10);
+    await supabase.from(tableName).update({ password: newHash }).eq(idColumn, idValue);
+    return true;
+  }
+
+  return false;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ status: 'ERROR', data: 'Method not allowed' });
+  }
+
+  if (!supabase) {
+    return res.status(200).json({
+      status: 'ERROR',
+      data: 'Konfigurasi SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY di Vercel belum lengkap.'
+    });
   }
 
   const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').toString().split(',')[0].trim();
@@ -46,16 +73,18 @@ export default async function handler(req, res) {
         .eq('username', cleanUser)
         .maybeSingle();
 
-      if (error || !siswa || !siswa.password) {
+      if (error) {
+        return res.status(200).json({ status: 'ERROR', data: `Gagal membaca data siswa: ${error.message}` });
+      }
+      if (!siswa) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Salah!' });
       }
 
-      const validPass = await bcrypt.compare(rawPass, siswa.password);
+      const validPass = await verifyAndUpgradePassword(rawPass, siswa.password, 'siswa', 'student_id', siswa.student_id);
       if (!validPass) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Salah!' });
       }
 
-      // Bersihkan sesi yang sudah tidak ping > 15 menit
       const staleCutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
       await supabase
         .from('active_sessions')
@@ -110,11 +139,14 @@ export default async function handler(req, res) {
         .eq('username', cleanUser)
         .maybeSingle();
 
-      if (error || !admin || !admin.password) {
+      if (error) {
+        return res.status(200).json({ status: 'ERROR', data: `Gagal membaca tabel admin_users: ${error.message}` });
+      }
+      if (!admin) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Admin Salah!' });
       }
 
-      const validPass = await bcrypt.compare(rawPass, admin.password);
+      const validPass = await verifyAndUpgradePassword(rawPass, admin.password, 'admin_users', 'id', admin.id);
       if (!validPass) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Admin Salah!' });
       }
@@ -154,6 +186,6 @@ export default async function handler(req, res) {
     return res.status(400).json({ status: 'ERROR', data: 'Aksi tidak dikenal.' });
   } catch (err) {
     console.error('Auth error:', err);
-    return res.status(500).json({ status: 'ERROR', data: 'Terjadi kesalahan pada server.' });
+    return res.status(500).json({ status: 'ERROR', data: `Server Error: ${err?.message || 'Unknown error'}` });
   }
 }
