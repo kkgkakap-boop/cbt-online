@@ -267,6 +267,95 @@ export default async function handler(req, res) {
       });
     }
 
+    // 0C. SISWA: AMBIL DAFTAR SOAL UNTUK UJIAN AKTIF
+    if (action === "getSoalUjian") {
+      const kelasParam = String(req.query.kelas || "").trim();
+      const mapelParam = String(req.query.mapel || "").trim();
+      const paketParam = String(req.query.paketSoal || "").trim();
+
+      let q = supabase
+        .from("bank_soal")
+        .select("*")
+        .eq("status", "AKTIF")
+        .order("nomor_urut", { ascending: true });
+
+      if (kelasParam) q = q.eq("kelas", kelasParam);
+      if (mapelParam) q = q.ilike("mapel", mapelParam);
+      if (paketParam) q = q.eq("paket_soal", paketParam);
+
+      let { data, error } = await q;
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+
+      if ((!data || data.length === 0) && paketParam && kelasParam && mapelParam) {
+        const fallbackRes = await supabase
+          .from("bank_soal")
+          .select("*")
+          .eq("status", "AKTIF")
+          .eq("kelas", kelasParam)
+          .ilike("mapel", mapelParam)
+          .order("nomor_urut", { ascending: true });
+        data = fallbackRes.data || [];
+      }
+
+      return res.status(200).json(data || []);
+    }
+
+    // 0D. SISWA: SIMPAN HASIL UJIAN & LEPAS STATUS ONLINE
+    if (action === "simpanHasilUjian") {
+      const b = req.body || {};
+      const jawaban = b.jawaban && typeof b.jawaban === "object" ? b.jawaban : {};
+      const kelas = String(b.kelas || "").trim();
+      const mapel = String(b.mapel || "").trim();
+      const paketSoal = String(b.paketSoal || "").trim();
+
+      let soalQuery = supabase.from("bank_soal").select("id, jenis, kunci_jawaban, skor");
+      if (kelas) soalQuery = soalQuery.eq("kelas", kelas);
+      if (mapel) soalQuery = soalQuery.ilike("mapel", mapel);
+      if (paketSoal) soalQuery = soalQuery.eq("paket_soal", paketSoal);
+
+      const { data: bankRows } = await soalQuery;
+      let pgScore = 0;
+      let uraianScore = 0;
+
+      (bankRows || []).forEach((s) => {
+        const jenis = String(s.jenis || "PG").toUpperCase();
+        const kunci = String(s.kunci_jawaban || "").trim().toUpperCase();
+        const bobot = Number(s.skor || 1) || 1;
+        const ans = jawaban[s.id];
+
+        if (jenis === "PG" && kunci && ans) {
+          if (String(ans).trim().toUpperCase() === kunci) {
+            pgScore += bobot;
+          }
+        }
+      });
+
+      const totalScore = pgScore + uraianScore;
+      const studentId = String(b.studentId || "").trim();
+
+      if (studentId) {
+        await supabase.from("siswa").update({ is_online: false }).eq("student_id", studentId);
+      }
+
+      await supabase.from("hasil_ujian").insert({
+        sekolah: String(b.sekolah || "").trim() || "-",
+        nama: String(b.nama || b.username || "Peserta").trim(),
+        kelas: kelas || "-",
+        mapel: mapel || "-",
+        pg: pgScore,
+        uraian: uraianScore,
+        total: totalScore,
+        waktu_selesai: new Date().toISOString()
+      });
+
+      return res.status(200).json({
+        status: "SUCCESS",
+        pg: pgScore,
+        uraian: uraianScore,
+        total: totalScore
+      });
+    }
+
     // 1. DASHBOARD
     if (action === "getDashboardData") {
       let siswaQuery = supabase.from("siswa").select("*");
@@ -1149,3 +1238,4 @@ export default async function handler(req, res) {
     return res.status(500).json({ status: "ERROR", error: err.message || "Terjadi kesalahan server." });
   }
 }
+```[cite: 1, 3]
