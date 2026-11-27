@@ -6,7 +6,7 @@ const supabaseKey =
   process.env.SUPABASE_ANON_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-const supabase = createClient(supabaseUrl, supabaseKey);
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 function parseBoolean(val, fallback = false) {
   if (typeof val === "boolean") return val;
@@ -67,6 +67,14 @@ function isWithinTimeWindow(mulaiAt, selesaiAt, nowMs = Date.now()) {
   return nowMs >= startMs && nowMs <= endMs;
 }
 
+function isSameSchool(rowSekolah, filterSekolah) {
+  const a = String(rowSekolah || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const b = String(filterSekolah || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!b) return true;
+  if (!a) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
 function resolveScope(req) {
   const body = req.body || {};
   const q = req.query || {};
@@ -88,6 +96,7 @@ function resolveScope(req) {
 }
 
 async function syncExpiredSchedules() {
+  if (!supabase) return;
   const nowIso = new Date().toISOString();
   await supabase
     .from("jadwal_ujian_pusat")
@@ -103,7 +112,7 @@ async function syncExpiredSchedules() {
 }
 
 export default async function handler(req, res) {
-  if (!supabaseUrl || !supabaseKey) {
+  if (!supabaseUrl || !supabaseKey || !supabase) {
     return res.status(500).json({ status: "ERROR", error: "Konfigurasi Supabase belum lengkap." });
   }
 
@@ -111,7 +120,10 @@ export default async function handler(req, res) {
   const { isPusat, sekolah: adminSekolah, username: adminUser, perms } = scope;
   const action = req.query.action || (req.body && req.body.action) || "";
 
-  await syncExpiredSchedules();
+  const skipSyncActions = new Set(["getAllSiswa", "getKelompokTes", "getDaftarSoal", "getRekapHasil", "getAdminUsers"]);
+  if (!skipSyncActions.has(action)) {
+    await syncExpiredSchedules();
+  }
 
   try {
     // 0A. SISWA: AMBIL MATA PELAJARAN AKTIF
@@ -358,18 +370,13 @@ export default async function handler(req, res) {
 
     // 1. DASHBOARD
     if (action === "getDashboardData") {
-      let siswaQuery = supabase.from("siswa").select("*");
-      if (!isPusat && adminSekolah) {
-        siswaQuery = siswaQuery.eq("sekolah", adminSekolah);
-      }
-
       const [siswaRes, jadwalRes, soalRes] = await Promise.all([
-        siswaQuery,
+        supabase.from("siswa").select("*"),
         supabase.from("jadwal_ujian_pusat").select("id, aktif_pusat, mulai_at, selesai_at"),
         supabase.from("bank_soal").select("id, sekolah_owner")
       ]);
 
-      const siswaList = siswaRes.data || [];
+      const siswaList = (siswaRes.data || []).filter((s) => isPusat || isSameSchool(s.sekolah, adminSekolah));
       const nowMs = Date.now();
       const jadwalAktif = (jadwalRes.data || []).filter(
         (j) => j.aktif_pusat && isWithinTimeWindow(j.mulai_at, j.selesai_at, nowMs)
@@ -377,7 +384,7 @@ export default async function handler(req, res) {
 
       const soalList = isPusat
         ? soalRes.data || []
-        : (soalRes.data || []).filter((s) => s.sekolah_owner === "PUSAT" || s.sekolah_owner === adminSekolah);
+        : (soalRes.data || []).filter((s) => s.sekolah_owner === "PUSAT" || isSameSchool(s.sekolah_owner, adminSekolah));
 
       return res.status(200).json({
         totalSiswa: siswaList.length,
@@ -389,31 +396,34 @@ export default async function handler(req, res) {
 
     // 2. DATA SISWA & IMPORT CSV OTOMATIS USERNAME/PASSWORD
     if (action === "getAllSiswa") {
-      let q = supabase
+      const { data, error } = await supabase
         .from("siswa")
-        .select("*")
-        .order("kelas", { ascending: true })
-        .order("username", { ascending: true });
+        .select("*");
 
-      if (!isPusat && adminSekolah) {
-        q = q.eq("sekolah", adminSekolah);
+      if (error) {
+        return res.status(500).json({ status: "ERROR", error: error.message });
       }
 
-      const { data, error } = await q;
-      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+      const filteredRows = (data || [])
+        .filter((s) => isPusat || isSameSchool(s.sekolah, adminSekolah))
+        .sort((a, b) => {
+          const ka = String(a.kelas || "").localeCompare(String(b.kelas || ""), "id", { numeric: true });
+          if (ka !== 0) return ka;
+          return String(a.nama || a.username || "").localeCompare(String(b.nama || b.username || ""), "id");
+        });
 
-      const mapped = (data || []).map((s) => ({
+      const mapped = filteredRows.map((s) => ({
         studentId: s.student_id || String(s.id),
-        nama: s.nama,
+        nama: s.nama || "-",
         jenisKelamin: s.jenis_kelamin || "-",
         tglLahir: s.tanggal_lahir || "-",
-        kelas: s.kelas,
+        kelas: s.kelas || "-",
         rombel: s.rombel || "-",
         gelombang: s.gelombang || "1",
         sesi: s.sesi || "1",
         ruang: s.ruang || "Ruang 1",
-        sekolah: s.sekolah,
-        username: s.username,
+        sekolah: s.sekolah || "-",
+        username: s.username || "-",
         password: s.password || "-",
         isOnline: Boolean(s.is_online)
       }));
@@ -1238,4 +1248,3 @@ export default async function handler(req, res) {
     return res.status(500).json({ status: "ERROR", error: err.message || "Terjadi kesalahan server." });
   }
 }
-```[cite: 1, 3]
