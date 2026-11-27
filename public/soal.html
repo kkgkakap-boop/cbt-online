@@ -11,7 +11,27 @@
 <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <style>
-  body { background: #f0f4f8; font-family: 'Poppins', sans-serif; padding-top: 150px; }
+  body { background: #f0f4f8; font-family: 'Poppins', sans-serif; padding-top: 72px; }
+
+  .top-header-slim {
+    background: #326698;
+    background-image: url('https://pusmendik.kemendikdasmen.go.id/tka/images/bg-top.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: left;
+    height: 60px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+  }
+  .top-header-slim .logo-img {
+    height: 40px;
+    margin-right: 10px;
+  }
 
   .icheck-primary input[type="radio"],
   .icheck-primary input[type="checkbox"] { display: none; }
@@ -41,12 +61,49 @@
 
   #formContent {
     border-radius: 10px; background: #fff;
-    box-shadow: 0 30px 60px 0 rgba(0,0,0,.3);
+    box-shadow: 0 16px 36px 0 rgba(0,0,0,.16);
     background-image: url('https://pusmendik.kemendikdasmen.go.id/tka/images/logo-w.png');
-    background-size: 300px; background-repeat: no-repeat; background-position: top right;
+    background-size: 240px; background-repeat: no-repeat; background-position: top right;
   }
   .cfont { cursor: pointer; color: #555; }
   .cfont.active { font-weight: bold; color: #000; text-decoration: underline; }
+
+  #isisoal {
+    border: 2px solid #eee;
+    border-top: 6px solid #326698;
+    border-radius: 8px;
+    font-size: 14px;
+    min-height: 340px;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+  .soal-two-col {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 334px;
+  }
+  .soal-col-kiri {
+    width: 50%;
+    padding: 16px 18px;
+    border-right: 1px solid #e9ecef;
+    max-height: 62vh;
+    overflow-y: auto;
+    line-height: 1.65;
+  }
+  .soal-col-kanan {
+    width: 50%;
+    padding: 16px 18px;
+    background: #fcfdff;
+    max-height: 62vh;
+    overflow-y: auto;
+  }
+  .soal-col-kiri img,
+  .soal-col-kanan img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+  }
+
   .opsi-row {
     border: 1px solid #e9ecef; border-radius: 8px; padding: 10px 14px;
     margin-bottom: 8px; background: #fafbfd; cursor: pointer;
@@ -58,13 +115,26 @@
     border-radius: 6px; padding: 0;
   }
   @media (min-width: 641px) {
-    .container-fluid { padding-left: 50px; padding-right: 50px; }
+    .container-fluid { padding-left: 36px; padding-right: 36px; }
     .mataujian { text-align: right; }
-    #formContent { padding-left: 50px; padding-right: 50px; }
-    .btn-navigasi { width: 180px; }
+    #formContent { padding-left: 36px; padding-right: 36px; }
+    .btn-navigasi { width: 170px; }
     .cont-btn-informasi { text-align: right; }
   }
+  @media (max-width: 767px) {
+    .soal-col-kiri {
+      width: 100%;
+      border-right: none;
+      border-bottom: 1px solid #e9ecef;
+      max-height: none;
+    }
+    .soal-col-kanan {
+      width: 100%;
+      max-height: none;
+    }
+  }
   @media (max-width: 641px) {
+    body { padding-top: 66px; }
     .mataujian { text-align: left; }
     .row-atas { text-align: center; }
     #isisoal img { width: 100%; }
@@ -74,60 +144,61 @@
 </head>
 <body>
 
-<div class="container-fluid text-white" style="background:#326698;background-image:url('https://pusmendik.kemendikdasmen.go.id/tka/images/bg-top.png');background-size:contain;background-repeat:no-repeat;background-position:left;height:150px;position:fixed;top:0;left:0;right:0;z-index:1000">
-  <div class="row">
-    <div class="col pl-5 pt-1">
-      <table><tbody><tr>
-        <td><img style="margin:5px;height:70px" src="https://pusmendik.kemendikdasmen.go.id/tka/images/logo-kemdikbud-71x72.png" alt="Logo"></td>
-        <td style="vertical-align:middle"><div><b>PUSMENDIK</b></div><div><small>APLIKASI ANBK</small></div></td>
-      </tr></tbody></table>
+<div class="container-fluid text-white top-header-slim">
+  <div class="row w-100 align-items-center m-0">
+    <div class="col-7 col-sm-6 p-0 d-flex align-items-center">
+      <img class="logo-img" src="https://pusmendik.kemendikdasmen.go.id/tka/images/logo-kemdikbud-71x72.png" alt="Logo">
+      <div>
+        <div style="font-size:14px;line-height:1.1;"><b>PUSMENDIK</b></div>
+        <small style="font-size:11px;line-height:1.1;display:block;">APLIKASI ANBK / TKA</small>
+      </div>
     </div>
-    <div class="col pl-5 pt-1 mt-4 pr-5 text-right">
-      <table style="margin-left:auto"><tbody><tr>
-        <td style="vertical-align:top"><small id="headerPesertaInfo"></small></td>
-        <td><div class="pl-1 pr-1 pt-1 pb-1 ml-1" style="background:#74b9ff;border-radius:2px;color:#326698"><i class="fa fa-graduation-cap fa-flip-horizontal"></i></div></td>
-      </tr></tbody></table>
+    <div class="col-5 col-sm-6 p-0 text-right d-flex align-items-center justify-content-end">
+      <small id="headerPesertaInfo" style="font-size:11px;line-height:1.25;"></small>
+      <div class="pl-2 pr-2 pt-1 pb-1 ml-2" style="background:#74b9ff;border-radius:4px;color:#326698;">
+        <i class="fa fa-graduation-cap fa-flip-horizontal"></i>
+      </div>
     </div>
   </div>
 </div>
 
-<div class="container-fluid mb-5" style="margin-top:10px;position:relative;z-index:1001">
+<div class="container-fluid mb-4" style="margin-top:4px;position:relative;z-index:1001">
   <div class="row">
     <div class="col-sm-12">
-      <div class="text-left pt-3 pb-4 mb-2" id="formContent">
+      <div class="text-left pt-2 pb-3 mb-2" id="formContent">
         <div class="row row-atas align-items-center">
           <div class="col-sm-4">
-            <span style="font-size:18px">Soal nomor </span><span style="font-size:20px;font-weight:700" id="noSoalDisplay">-</span>
+            <span style="font-size:17px">Soal nomor </span><span style="font-size:19px;font-weight:700" id="noSoalDisplay">-</span>
           </div>
-          <div class="col-sm-8 cont-btn-informasi mt-2 mt-sm-0">
-            <button type="button" class="btn-informasi btn btn-primary btn-sm mr-1" style="border-radius:30px;font-size:12px" onclick="bukaInfoSoal()">
+          <div class="col-sm-8 cont-btn-informasi mt-1 mt-sm-0">
+            <button type="button" class="btn-informasi btn btn-primary btn-sm mr-1" style="border-radius:30px;font-size:11.5px" onclick="bukaInfoSoal()">
               <i class="fa fa-info-circle d-sm-none"></i><span class="d-none d-sm-inline">INFORMASI SOAL</span>
             </button>
-            <button type="button" class="btn-informasi btn btn-outline-secondary btn-sm mr-1" style="border-radius:30px;font-size:12px">
+            <button type="button" class="btn-informasi btn btn-outline-secondary btn-sm mr-1" style="border-radius:30px;font-size:11.5px">
               Sisa Waktu : <b id="sisaWaktuDisplay">00:00:00</b>
             </button>
-            <button type="button" class="btn-informasi btn btn-primary btn-sm mr-1" style="border-radius:30px;font-size:12px" onclick="toggleDaftarSoal()">
+            <button type="button" class="btn-informasi btn btn-primary btn-sm mr-1" style="border-radius:30px;font-size:11.5px" onclick="toggleDaftarSoal()">
               <span class="d-none d-sm-inline">Daftar Soal </span><i class="fa fa-th-large"></i>
             </button>
-            <button type="button" class="btn btn-success btn-sm" style="border-radius:30px;font-size:12px" onclick="konfirmasiSelesaiUjian(false)">
+            <button type="button" class="btn btn-success btn-sm" style="border-radius:30px;font-size:11.5px" onclick="konfirmasiSelesaiUjian(false)">
               <i class="fa fa-check-circle"></i> Selesai
             </button>
           </div>
         </div>
 
-        <div class="row pb-2 row-atas align-items-center">
+        <div class="row pb-1 row-atas align-items-center">
           <div class="col-sm-6">
             <small>Ukuran font soal:</small>
             <span class="ml-2 mr-1 cfont active" style="font-size:12px" onclick="setFontSize(14, this)">A</span>
             <span class="ml-2 mr-1 cfont" style="font-size:16px" onclick="setFontSize(17, this)">A</span>
             <span class="ml-2 mr-1 cfont" style="font-size:20px" onclick="setFontSize(20, this)">A</span>
           </div>
-          <div class="col-sm-6 mt-2 mataujian">
-            <b id="mataUjianLabel">-</b>
+          <div class="col-sm-6 mataujian">
+            <b id="mataUjianLabel" style="font-size:13px;">-</b>
           </div>
         </div>
 
-        <div id="panelDaftarSoal" class="card p-3 mb-3 bg-light" style="display:none;">
+        <div id="panelDaftarSoal" class="card p-2 mb-2 bg-light" style="display:none;">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <small class="font-weight-bold">Navigasi Nomor Soal (<span id="rekapTerjawab">0</span> terjawab)</small>
             <small>
@@ -140,29 +211,29 @@
           <div id="navigasiSoalContainer" class="nav-grid"></div>
         </div>
 
-        <div class="row pl-3 pr-3 pb-2 mb-1"><div class="col" style="border-bottom:1px solid #eee"></div></div>
+        <div class="row pl-2 pr-2 pb-1 mb-1"><div class="col" style="border-bottom:1px solid #eee"></div></div>
 
-        <div class="row pl-3 pr-3 pb-2 mb-2">
-          <div class="col p-3" id="isisoal" style="border:2px solid #eee;border-top:10px solid #eee;font-size:14px;min-height:220px;">
+        <div class="row pl-2 pr-2 pb-1 mb-1">
+          <div class="col" id="isisoal">
             <div class="text-center text-muted py-5">Memuat soal ujian...</div>
           </div>
         </div>
 
-        <div class="row pl-3 pr-3 pb-1 mb-0"><div class="col" style="border-bottom:1px solid #eee"></div></div>
+        <div class="row pl-2 pr-2 pb-1 mb-0"><div class="col" style="border-bottom:1px solid #eee"></div></div>
 
-        <div class="row pb-0 pt-2 mt-2 btn-bawah align-items-center">
-          <div class="col text-center mb-2">
+        <div class="row pb-0 pt-2 mt-1 btn-bawah align-items-center">
+          <div class="col text-center mb-1">
             <button type="button" id="btnPrev" class="btn btn-danger btn-sm btn-navigasi" style="border-radius:30px" onclick="pindahSoal(currentIndex - 1)" disabled>
               <i class="fa fa-chevron-circle-left"></i> <span class="d-none d-sm-inline">Soal sebelumnya</span>
             </button>
           </div>
-          <div class="col text-center mb-2">
+          <div class="col text-center mb-1">
             <label class="btn btn-sm btn-navigasi btn-warning mb-0" style="border-radius:30px;color:#fff;cursor:pointer;">
               <input type="checkbox" id="chkRagu" style="margin-right:4px;cursor:pointer" onchange="toggleRagu()">
               <span class="d-none d-sm-inline">Ragu-ragu</span>
             </label>
           </div>
-          <div class="col text-center mb-2">
+          <div class="col text-center mb-1">
             <button type="button" id="btnNext" class="btn btn-primary btn-sm btn-navigasi" style="border-radius:30px" onclick="pindahSoal(currentIndex + 1)">
               <span class="d-none d-sm-inline">Soal berikutnya</span> <i class="fa fa-chevron-circle-right"></i>
             </button>
@@ -294,7 +365,7 @@ function muatSoalUjian() {
 
     if (SOAL_LIST.length === 0) {
       $("#noSoalDisplay").text("0");
-      $("#isisoal").html('<div class="alert alert-warning mb-0">Belum ada butir soal tersedia untuk mata pelajaran dan kelas ini.</div>');
+      $("#isisoal").html('<div class="alert alert-warning m-3 mb-0">Belum ada butir soal tersedia untuk mata pelajaran dan kelas ini.</div>');
       renderNavigasiSoal();
       return;
     }
@@ -304,7 +375,7 @@ function muatSoalUjian() {
     renderSoalAktif();
   })
   .catch(() => {
-    $("#isisoal").html('<div class="alert alert-danger mb-0">Gagal memuat soal dari server.</div>');
+    $("#isisoal").html('<div class="alert alert-danger m-3 mb-0">Gagal memuat soal dari server.</div>');
   });
 }
 
@@ -390,15 +461,17 @@ function renderSoalAktif() {
   if (isUraian) {
     const valUraian = typeof jawabanMap[soal.id] === "string" ? jawabanMap[soal.id] : "";
     opsiHtml = `
-      <div class="mt-3">
-        <label class="small font-weight-bold">Jawaban Uraian:</label>
-        <textarea class="form-control" rows="4" placeholder="Ketik jawaban Anda di sini..." oninput="isiJawabanUraian('${escapeHtml(soal.id)}', this.value)">${escapeHtml(valUraian)}</textarea>
+      <div>
+        <div class="small font-weight-bold text-primary mb-2">JAWABAN URAIAN</div>
+        <textarea class="form-control" rows="6" placeholder="Ketik jawaban Anda di sini..." oninput="isiJawabanUraian('${escapeHtml(soal.id)}', this.value)">${escapeHtml(valUraian)}</textarea>
       </div>`;
   } else {
     const currentArr = Array.isArray(jawabanMap[soal.id]) ? jawabanMap[soal.id] : [];
     const currentSingle = typeof jawabanMap[soal.id] === "string" ? jawabanMap[soal.id] : "";
 
-    ["A", "B", "C", "D"].forEach((huruf, i) => {
+    opsiHtml += `<div class="small font-weight-bold text-primary mb-2">${isCheckbox ? "PILIHAN GANDA KOMPLEKS (BISA LEBIH DARI SATU)" : "PILIHAN JAWABAN"}</div>`;
+
+    ["A", "B", "C", "D"].forEach((huruf) => {
       const teksOpsi = soal.opsi[huruf];
       if (!teksOpsi) return;
       const inputId = `opsi_${currentIndex}_${huruf}`;
@@ -428,8 +501,15 @@ function renderSoalAktif() {
   }
 
   $("#isisoal").html(`
-    <div class="mb-3" style="line-height:1.65;">${escapeHtml(soal.pertanyaan)}</div>
-    <div>${opsiHtml}</div>
+    <div class="soal-two-col">
+      <div class="soal-col-kiri">
+        <div class="small font-weight-bold text-secondary mb-2">PERTANYAAN / WACANA</div>
+        <div>${escapeHtml(soal.pertanyaan)}</div>
+      </div>
+      <div class="soal-col-kanan">
+        ${opsiHtml}
+      </div>
+    </div>
   `);
 
   renderNavigasiSoal();
@@ -518,3 +598,6 @@ $(document).ready(function() {
 </script>
 </body>
 </html>
+```[cite: 15]
+
+<FollowUp label="Apakah ada bagian di soal.html yang ingin disesuaikan lagi?" query="Apakah ada bagian di soal.html—seperti lebar kolom kiri/kanan, dukungan tag HTML/gambar pada soal, atau tampilan tombol—yang ingin disesuaikan lagi?"/>
