@@ -8,21 +8,6 @@ const supabaseKey =
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-function decodeAdminToken(req) {
-  const token = req.headers["x-admin-token"] || req.headers["X-Admin-Token"] || "";
-  if (!token) return null;
-  try {
-    const parts = String(token).split(".");
-    if (parts.length < 2) return null;
-    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-    if (payload.exp && Date.now() > Number(payload.exp)) return null;
-    if (!payload.username || !payload.role) return null;
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
 function parseBoolean(val, fallback = false) {
   if (typeof val === "boolean") return val;
   if (val === undefined || val === null || val === "") return fallback;
@@ -46,6 +31,26 @@ function isWithinTimeWindow(mulaiAt, selesaiAt, nowMs = Date.now()) {
   return nowMs >= startMs && nowMs <= endMs;
 }
 
+function resolveScope(req) {
+  const body = req.body || {};
+  const q = req.query || {};
+  const role = String(q.role || body.role || "PUSAT").trim().toUpperCase() === "SEKOLAH" ? "SEKOLAH" : "PUSAT";
+  const sekolah = String(q.sekolah || body.sekolah || "").trim();
+  const username = String(q.username || body.username || "admin").trim();
+  const canUploadSoal = parseBoolean(q.canUploadSoal ?? body.canUploadSoal, true);
+  const canManageSiswa = parseBoolean(q.canManageSiswa ?? body.canManageSiswa, true);
+  const canResetSiswa = parseBoolean(q.canResetSiswa ?? body.canResetSiswa, true);
+  const canExportNilai = parseBoolean(q.canExportNilai ?? body.canExportNilai, true);
+
+  return {
+    isPusat: role === "PUSAT",
+    role,
+    sekolah,
+    username,
+    perms: { canUploadSoal, canManageSiswa, canResetSiswa, canExportNilai }
+  };
+}
+
 async function syncExpiredSchedules() {
   const nowIso = new Date().toISOString();
   await supabase
@@ -66,13 +71,8 @@ export default async function handler(req, res) {
     return res.status(500).json({ status: "ERROR", error: "Konfigurasi Supabase belum lengkap." });
   }
 
-  const admin = decodeAdminToken(req);
-  if (!admin) {
-    return res.status(401).json({ status: "ERROR", error: "Sesi admin tidak valid atau kadaluarsa." });
-  }
-
-  const isPusat = admin.role === "PUSAT";
-  const perms = admin.permissions || {};
+  const scope = resolveScope(req);
+  const { isPusat, sekolah: adminSekolah, username: adminUser, perms } = scope;
   const action = req.query.action || (req.body && req.body.action) || "";
 
   await syncExpiredSchedules();
@@ -81,10 +81,8 @@ export default async function handler(req, res) {
     // 1. DASHBOARD
     if (action === "getDashboardData") {
       let siswaQuery = supabase.from("siswa").select("id, is_online, sekolah");
-      let hasilQuery = supabase.from("hasil_ujian").select("id, sekolah");
-      if (!isPusat) {
-        siswaQuery = siswaQuery.eq("sekolah", admin.sekolah || "");
-        hasilQuery = hasilQuery.eq("sekolah", admin.sekolah || "");
+      if (!isPusat && adminSekolah) {
+        siswaQuery = siswaQuery.eq("sekolah", adminSekolah);
       }
 
       const [siswaRes, jadwalRes, soalRes] = await Promise.all([
@@ -101,7 +99,7 @@ export default async function handler(req, res) {
 
       const soalList = isPusat
         ? soalRes.data || []
-        : (soalRes.data || []).filter((s) => s.sekolah_owner === "PUSAT" || s.sekolah_owner === admin.sekolah);
+        : (soalRes.data || []).filter((s) => s.sekolah_owner === "PUSAT" || s.sekolah_owner === adminSekolah);
 
       return res.status(200).json({
         totalSiswa: siswaList.length,
@@ -118,8 +116,8 @@ export default async function handler(req, res) {
         .select("student_id, nama, jenis_kelamin, tanggal_lahir, kelas, rombel, gelombang, sesi, ruang, sekolah, username, is_online")
         .order("nama", { ascending: true });
 
-      if (!isPusat) {
-        q = q.eq("sekolah", admin.sekolah || "");
+      if (!isPusat && adminSekolah) {
+        q = q.eq("sekolah", adminSekolah);
       }
 
       const { data, error } = await q;
@@ -144,7 +142,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "saveSiswaBatch") {
-      if (!isPusat && perms.canManageSiswa === false) {
+      if (!isPusat && !perms.canManageSiswa) {
         return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak kelola peserta didik." });
       }
 
@@ -170,9 +168,9 @@ export default async function handler(req, res) {
         const gelombang = String(row.gelombang || "1").trim() || "1";
         const sesi = String(row.sesi || "1").trim() || "1";
         const ruang = String(row.ruang || "Ruang 1").trim() || "Ruang 1";
-        const sekolah = isPusat
-          ? String(row.sekolah || body.defaultSekolah || "").trim()
-          : String(admin.sekolah || "").trim();
+        const sekolah = !isPusat && adminSekolah
+          ? adminSekolah
+          : String(row.sekolah || body.defaultSekolah || "").trim();
 
         if (!nama || !kelas || !username || !sekolah) {
           errors.push(`Baris ${i + 1}: nama, kelas, username, dan sekolah wajib diisi.`);
@@ -247,7 +245,7 @@ export default async function handler(req, res) {
       if (ruang !== undefined) updateFields.ruang = String(ruang || "Ruang 1").trim() || "Ruang 1";
 
       let q = supabase.from("siswa").update(updateFields).eq("student_id", studentId);
-      if (!isPusat) q = q.eq("sekolah", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -255,25 +253,25 @@ export default async function handler(req, res) {
     }
 
     if (action === "resetSesiSiswa") {
-      if (!isPusat && perms.canResetSiswa === false) {
+      if (!isPusat && !perms.canResetSiswa) {
         return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak reset sesi." });
       }
       const { studentId } = req.body || {};
       if (!studentId) return res.status(400).json({ status: "ERROR", error: "studentId wajib diisi." });
 
       let q = supabase.from("siswa").update({ is_online: false }).eq("student_id", studentId);
-      if (!isPusat) q = q.eq("sekolah", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 3. BANK SOAL (IMPORT CSV & DAFTAR / PAKET SOAL)
+    // 3. BANK SOAL
     if (action === "getDaftarSoal") {
       let q = supabase.from("bank_soal").select("*").order("kelas", { ascending: true }).order("nomor_urut", { ascending: true });
-      if (!isPusat) {
-        q = q.or(`sekolah_owner.eq.PUSAT,sekolah_owner.eq.${admin.sekolah || ""}`);
+      if (!isPusat && adminSekolah) {
+        q = q.or(`sekolah_owner.eq.PUSAT,sekolah_owner.eq.${adminSekolah}`);
       }
       const { data, error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -281,7 +279,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "uploadSoalBatch") {
-      if (!isPusat && perms.canUploadSoal === false) {
+      if (!isPusat && !perms.canUploadSoal) {
         return res.status(403).json({ status: "ERROR", error: "Akun tidak memiliki izin upload soal." });
       }
 
@@ -291,7 +289,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ status: "ERROR", error: "Daftar soal kosong." });
       }
 
-      const ownerDefault = isPusat ? String(body.sekolahOwner || "PUSAT").trim() : String(admin.sekolah || "");
+      const ownerDefault = isPusat ? String(body.sekolahOwner || "PUSAT").trim() : String(adminSekolah || "");
       const records = [];
 
       rows.forEach((r, idx) => {
@@ -330,14 +328,14 @@ export default async function handler(req, res) {
     }
 
     if (action === "hapusSoal") {
-      if (!isPusat && perms.canUploadSoal === false) {
+      if (!isPusat && !perms.canUploadSoal) {
         return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak menghapus soal." });
       }
       const { id } = req.body || {};
       if (!id) return res.status(400).json({ status: "ERROR", error: "ID soal wajib diisi." });
 
       let q = supabase.from("bank_soal").delete().eq("id", id);
-      if (!isPusat) q = q.eq("sekolah_owner", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah_owner", adminSekolah);
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -376,7 +374,7 @@ export default async function handler(req, res) {
         const sesiTerkait = (sesiSekolah || []).filter((su) => Number(su.jadwal_id) === Number(j.id));
         const sesiSekolahIni = isPusat
           ? sesiTerkait
-          : sesiTerkait.filter((su) => su.sekolah_target === admin.sekolah || su.sekolah_target === "PUSAT");
+          : sesiTerkait.filter((su) => su.sekolah_target === adminSekolah || su.sekolah_target === "PUSAT");
 
         return {
           ...j,
@@ -393,7 +391,6 @@ export default async function handler(req, res) {
         };
       });
 
-      // Admin sekolah hanya melihat jadwal yang sudah diaktifkan oleh Admin Pusat
       const finalList = isPusat ? enriched : enriched.filter((j) => Boolean(j.aktif_pusat));
       return res.status(200).json(finalList);
     }
@@ -439,7 +436,7 @@ export default async function handler(req, res) {
           mulai_at: mulaiAt,
           selesai_at: selesaiAt,
           aktif_pusat: aktifPusat,
-          created_by: admin.username
+          created_by: adminUser
         })
         .select()
         .single();
@@ -464,7 +461,6 @@ export default async function handler(req, res) {
 
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
 
-      // Jika dinonaktifkan oleh pusat, otomatis nonaktifkan semua token terkait
       if (!nextAktif) {
         await supabase.from("sesi_ujian").update({ status: "NONAKTIF" }).eq("jadwal_id", id);
       }
@@ -486,7 +482,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // Admin Sekolah mencentang jadwal yang sudah aktif di Pusat untuk menerbitkan/mengaktifkan token
     if (action === "aktifkanTokenDariJadwal") {
       const { jadwalId, selectedStudentIds, sekolahTarget } = req.body || {};
       if (!jadwalId) return res.status(400).json({ status: "ERROR", error: "jadwalId wajib diisi." });
@@ -509,7 +504,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ status: "ERROR", error: "Di luar rentang jam aktif ujian. Token tidak aktif." });
       }
 
-      const targetSekolah = isPusat ? String(sekolahTarget || "PUSAT").trim() || "PUSAT" : String(admin.sekolah || "").trim();
+      const targetSekolah = isPusat ? String(sekolahTarget || "PUSAT").trim() || "PUSAT" : String(adminSekolah || "").trim();
       const studentIds = Array.isArray(selectedStudentIds) ? selectedStudentIds.filter(Boolean) : [];
 
       if (studentIds.length === 0) {
@@ -532,7 +527,7 @@ export default async function handler(req, res) {
           mulai_at: jadwal.mulai_at,
           selesai_at: jadwal.selesai_at,
           sekolah_target: targetSekolah,
-          diaktifkan_oleh: admin.username,
+          diaktifkan_oleh: adminUser,
           status: "AKTIF"
         })
         .select()
@@ -576,7 +571,7 @@ export default async function handler(req, res) {
 
       const nowMs = Date.now();
       const filtered = (sesiList || []).filter((su) => {
-        if (!isPusat && su.sekolah_target !== admin.sekolah && su.sekolah_target !== "PUSAT") {
+        if (!isPusat && adminSekolah && su.sekolah_target !== adminSekolah && su.sekolah_target !== "PUSAT") {
           return false;
         }
         const parent = jadwalMap.get(Number(su.jadwal_id));
@@ -616,7 +611,7 @@ export default async function handler(req, res) {
         .select("student_id, nama, jenis_kelamin, kelas, sekolah, gelombang, sesi, ruang")
         .in("student_id", ids);
 
-      if (!isPusat) q = q.eq("sekolah", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
 
       const { data: siswaRows } = await q;
       const mapped = (siswaRows || []).map((s) => ({
@@ -638,7 +633,7 @@ export default async function handler(req, res) {
       if (!token || !status) return res.status(400).json({ status: "ERROR", error: "Token dan status wajib diisi." });
 
       let q = supabase.from("sesi_ujian").update({ status: String(status) }).eq("token", token);
-      if (!isPusat) q = q.eq("sekolah_target", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah_target", adminSekolah);
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -651,7 +646,7 @@ export default async function handler(req, res) {
 
       await supabase.from("sesi_ujian_peserta").delete().eq("token", token);
       let q = supabase.from("sesi_ujian").delete().eq("token", token);
-      if (!isPusat) q = q.eq("sekolah_target", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah_target", adminSekolah);
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -661,7 +656,7 @@ export default async function handler(req, res) {
     // 5. REKAP HASIL UJIAN
     if (action === "getRekapHasil") {
       let q = supabase.from("hasil_ujian").select("*").order("waktu_selesai", { ascending: false });
-      if (!isPusat) q = q.eq("sekolah", admin.sekolah || "");
+      if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
 
       const { data, error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
