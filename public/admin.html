@@ -777,7 +777,6 @@
     return r || "Ruang 1";
   }
 
-  // Konversi nilai <input type="datetime-local"> ke ISO string eksplisit WIB (+07:00)
   function toWibIsoString(localVal) {
     const raw = String(localVal || "").trim();
     if (!raw) return null;
@@ -790,7 +789,6 @@
     return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString();
   }
 
-  // Tampilkan timestamp server selalu dalam format WIB (Asia/Jakarta) tanpa bergeser +7 jam
   function formatWibDateTime(rawVal, fallbackMs) {
     let dt = null;
     if (typeof fallbackMs === "number" && !Number.isNaN(fallbackMs)) {
@@ -979,20 +977,39 @@
       });
   }
 
+  async function fetchDaftarSiswaAman() {
+    const res = await fetch(buildApiUrl("getAllSiswa"));
+    const text = await res.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error("Respons server bukan JSON valid.");
+    }
+    if (!res.ok || (parsed && parsed.status === "ERROR")) {
+      throw new Error(parsed?.error || `HTTP ${res.status}`);
+    }
+    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed?.data)) return parsed.data;
+    return [];
+  }
+
   // DATA SISWA
   function loadSiswa() {
     const colspan = isAdminPusat() ? 9 : 8;
     $("#listSiswa").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat data...</td></tr>`);
-    fetch(buildApiUrl("getAllSiswa"))
-      .then(r => r.json())
+    fetchDaftarSiswaAman()
       .then(res => {
-        ALL_SISWA = (Array.isArray(res) ? res : []).map(s => ({
+        ALL_SISWA = res.map(s => ({
           ...s,
           jenisKelamin: normalizeGender(s.jenisKelamin ?? s.jenis_kelamin ?? ""),
           tglLahir: normalizeBirthDate(s.tglLahir ?? s.tanggal_lahir ?? ""),
           ruang: normalizeRuang(s.ruang ?? "")
         }));
         filterTabelSiswa();
+      })
+      .catch(err => {
+        $("#listSiswa").html(`<tr><td colspan='${colspan}' class='text-center text-danger'>Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`);
       });
   }
 
@@ -1102,14 +1119,16 @@
   function loadKelolaSiswa() {
     const colspan = isAdminPusat() ? 9 : 8;
     $("#listKelolaSiswa").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat data siswa...</td></tr>`);
-    fetch(buildApiUrl("getAllSiswa"))
-      .then(r => r.json())
+    fetchDaftarSiswaAman()
       .then(res => {
-        ALL_SISWA = (Array.isArray(res) ? res : []).map(s => ({
+        ALL_SISWA = res.map(s => ({
           ...s,
           ruang: normalizeRuang(s.ruang ?? "")
         }));
         renderTabelKelolaSiswa();
+      })
+      .catch(err => {
+        $("#listKelolaSiswa").html(`<tr><td colspan='${colspan}' class='text-center text-danger'>Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`);
       });
   }
 
@@ -1191,10 +1210,9 @@
 
   // MENU KELOMPOK TES
   function initKelompokTes() {
-    fetch(buildApiUrl("getAllSiswa"))
-      .then(r => r.json())
+    fetchDaftarSiswaAman()
       .then(res => {
-        ALL_SISWA = (Array.isArray(res) ? res : []).map(s => ({
+        ALL_SISWA = res.map(s => ({
           ...s,
           ruang: normalizeRuang(s.ruang ?? "")
         }));
@@ -1212,6 +1230,9 @@
         }
 
         renderChecklistKelompokTes();
+      })
+      .catch(() => {
+        $("#listPesertaKelompokTes").html('<div class="text-danger small text-center py-3">Gagal memuat daftar siswa.</div>');
       });
 
     loadKelompokTes();
@@ -1367,15 +1388,17 @@
   function loadAktif() {
     const colspan = isAdminPusat() ? 8 : 7;
     $("#listAktif").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat data...</td></tr>`);
-    fetch(buildApiUrl("getAllSiswa"))
-      .then(r => r.json())
+    fetchDaftarSiswaAman()
       .then(res => {
-        ALL_SISWA = (Array.isArray(res) ? res : []).map(s => ({
+        ALL_SISWA = res.map(s => ({
           ...s,
           jenisKelamin: normalizeGender(s.jenisKelamin ?? s.jenis_kelamin ?? ""),
           ruang: normalizeRuang(s.ruang ?? "")
         }));
         filterTabelAktif();
+      })
+      .catch(err => {
+        $("#listAktif").html(`<tr><td colspan='${colspan}' class='text-center text-danger'>Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`);
       });
   }
 
@@ -1460,10 +1483,9 @@
         populateKelasJadwal();
       });
 
-    fetch(buildApiUrl("getAllSiswa"))
-      .then(r => r.json())
+    fetchDaftarSiswaAman()
       .then(res => {
-        ALL_SISWA = Array.isArray(res) ? res : [];
+        ALL_SISWA = res;
         if (isAdminPusat()) {
           const sekolahUnik = [...new Set(ALL_SISWA.map(s => s.sekolah).filter(Boolean))].sort();
           let sOpt = '<option value="PUSAT">-- Semua Sekolah --</option>';
@@ -1471,7 +1493,8 @@
           $("#uj-sekolah").html(sOpt);
         }
         populateKelasJadwal();
-      });
+      })
+      .catch(() => {});
 
     loadKelompokTes();
     loadJadwalDanToken();
