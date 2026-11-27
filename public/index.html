@@ -58,31 +58,24 @@ function login() {
   const p = $("#password").val() || "";
   if (!u || !p) return alert("Isi data lengkap!");
 
-  const isAdmin = u.toLowerCase().startsWith("admin");
-  const actionType = isAdmin ? "login_admin" : "login_siswa";
-
   $("#loader").show();
   fetch("/api/auth", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: actionType, username: u, password: p })
+    body: JSON.stringify({ action: "login_siswa", username: u, password: p })
   })
-  .then(function(res) { return res.json(); })
-  .then(function(res) {
+  .then(res => res.json())
+  .then(res => {
     if (res.status === "SUCCESS") {
-      if (isAdmin) {
-        sessionStorage.setItem("admin_session", JSON.stringify(res.data));
-        window.top.location.href = "/admin.html";
-      } else {
-        sessionStorage.setItem("user_siswa", JSON.stringify(res.data));
-        window.top.location.href = "/konfirmasi.html";
-      }
+      sessionStorage.setItem("user_siswa", JSON.stringify(res.data));
+      sessionStorage.setItem("student_token", res.authToken);
+      window.top.location.href = "/konfirmasi.html";
     } else {
       $("#loader").hide();
       alert(res.data);
     }
   })
-  .catch(function(err) {
+  .catch(err => {
     $("#loader").hide();
     alert("Error: " + err.message);
   });

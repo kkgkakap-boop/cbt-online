@@ -10,30 +10,33 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8f9fa; overflow-x: hidden; margin: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; overflow-x: hidden; margin: 0; }
     #loginGate { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #e9ecef; padding: 20px; }
     .login-card { width: 100%; max-width: 400px; border: 0; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.12); }
     .login-header { background: #326698; color: #fff; padding: 20px 24px; border-radius: 10px 10px 0 0; }
     #wrapper { display: none; width: 100%; align-items: stretch; }
-    #sidebar { min-width: 240px; max-width: 240px; background: #343a40; color: #fff; min-height: 100vh; position: fixed; }
-    #sidebar .sidebar-header { padding: 20px; background: #2c3136; border-bottom: 1px solid #474f57; }
-    #sidebar ul.components { padding: 15px 0; }
-    #sidebar ul li a { padding: 12px 20px; font-size: 0.95em; display: block; color: #adb5bd; text-decoration: none; }
-    #sidebar ul li a:hover, #sidebar ul li.active > a { color: #fff; background: #007bff; }
-    #content { width: calc(100% - 240px); margin-left: 240px; padding: 20px; }
-    .card-stat { border: none; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+    #sidebar { min-width: 245px; max-width: 245px; background: #2c3e50; color: #fff; min-height: 100vh; position: fixed; z-index: 100; }
+    #sidebar .sidebar-header { padding: 18px 20px; background: #1f2d3d; border-bottom: 1px solid #3c4f63; }
+    #sidebar ul.components { padding: 12px 0; }
+    #sidebar ul li a { padding: 11px 20px; font-size: 0.93em; display: block; color: #cfd8dc; text-decoration: none; transition: 0.15s; }
+    #sidebar ul li a:hover, #sidebar ul li.active > a { color: #fff; background: #326698; }
+    #content { width: calc(100% - 245px); margin-left: 245px; padding: 22px; }
+    .card-stat { border: none; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.06); }
     .page-section { display: none; }
     .page-section.active { display: block; }
+    .token-banner { background: #eef6ff; border: 2px dashed #326698; border-radius: 8px; padding: 14px; text-align: center; }
+    .token-code { font-size: 28px; font-weight: 800; letter-spacing: 4px; color: #1b4f82; }
+    .checklist-box { max-height: 310px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 6px; background: #fff; }
   </style>
 </head>
 <body>
 
-<!-- FORM LOGIN LANGSUNG DI /admin.html -->
+<!-- 1. HALAMAN LOGIN ADMIN LANGSUNG DI /admin.html -->
 <div id="loginGate">
   <div class="card login-card">
     <div class="login-header">
       <h5 class="mb-0"><i class="fa fa-user-shield mr-2"></i><b>Login Admin CBT</b></h5>
-      <small class="text-light">Masuk menggunakan akun Admin Pusat atau Admin Sekolah</small>
+      <small class="text-light">Masuk sebagai Admin Pusat atau Operator Sekolah</small>
     </div>
     <div class="card-body p-4 bg-white" style="border-radius: 0 0 10px 10px;">
       <form id="formAdminLogin" onsubmit="event.preventDefault(); submitAdminLogin();">
@@ -43,7 +46,7 @@
             <div class="input-group-prepend">
               <span class="input-group-text bg-white"><i class="fa fa-user text-muted"></i></span>
             </div>
-            <input type="text" id="admUsername" class="form-control" placeholder="Masukkan username admin" autocomplete="username" required>
+            <input type="text" id="admUsername" class="form-control" placeholder="Username" autocomplete="username" required>
           </div>
         </div>
         <div class="form-group">
@@ -52,7 +55,7 @@
             <div class="input-group-prepend">
               <span class="input-group-text bg-white"><i class="fa fa-lock text-muted"></i></span>
             </div>
-            <input type="password" id="admPassword" class="form-control" placeholder="Masukkan password" autocomplete="current-password" required>
+            <input type="password" id="admPassword" class="form-control" placeholder="Password" autocomplete="current-password" required>
           </div>
         </div>
         <button type="submit" id="btnAdminLogin" class="btn btn-primary btn-block mt-4">
@@ -63,92 +66,292 @@
   </div>
 </div>
 
-<!-- PANEL ADMIN UTAMA -->
+<!-- 2. DASHBOARD UTAMA ADMIN -->
 <div id="wrapper">
   <nav id="sidebar">
     <div class="sidebar-header">
-      <h5><i class="fa fa-graduation-cap"></i> CBT PANEL</h5>
+      <h5 class="mb-1"><i class="fa fa-graduation-cap mr-1"></i> CBT PANEL</h5>
       <small id="sidebarRoleBadge" class="text-info d-block"></small>
     </div>
     <ul class="list-unstyled components">
       <li class="active"><a href="#" onclick="showPage('dashboard', this)"><i class="fa fa-tachometer-alt mr-2"></i> Dashboard</a></li>
-      <li><a href="#" onclick="showPage('siswa', this)"><i class="fa fa-users mr-2"></i> Data Siswa</a></li>
-      <li id="menu-ujian"><a href="#" onclick="showPage('ujian', this)"><i class="fa fa-key mr-2"></i> Kelola Ujian</a></li>
-      <li><a href="#" onclick="showPage('hasil', this)"><i class="fa fa-chart-bar mr-2"></i> Hasil Ujian</a></li>
+      <li id="menu-ujian"><a href="#" onclick="showPage('ujian', this)"><i class="fa fa-check-square mr-2"></i> Status Tes & Peserta</a></li>
+      <li><a href="#" onclick="showPage('siswa', this)"><i class="fa fa-users mr-2"></i> Data & Sesi Siswa</a></li>
+      <li><a href="#" onclick="showPage('hasil', this)"><i class="fa fa-chart-bar mr-2"></i> Rekap Hasil Ujian</a></li>
+      <li id="menu-admin-users" style="display:none;"><a href="#" onclick="showPage('adminusers', this)"><i class="fa fa-user-cog mr-2"></i> Akun Admin Sekolah</a></li>
       <li><a href="#" onclick="logoutAdmin()" class="text-warning"><i class="fa fa-sign-out-alt mr-2"></i> Logout</a></li>
     </ul>
   </nav>
 
   <div id="content">
-    <h4 id="adminTitle">Panel Management CBT</h4>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h4 id="adminTitle" class="mb-0">Panel Management CBT</h4>
+      <span id="badgeSekolahHeader" class="badge badge-primary px-3 py-2"></span>
+    </div>
     <hr>
 
+    <!-- HALAMAN: DASHBOARD -->
     <div id="page-dashboard" class="page-section active">
       <div class="row">
-        <div class="col-md-3"><div class="card card-stat p-3 bg-white"><h6>Total Siswa</h6><h2 id="stat-siswa">0</h2></div></div>
-        <div class="col-md-3"><div class="card card-stat p-3 bg-white"><h6>Siswa Online</h6><h2 id="stat-online">0</h2></div></div>
-        <div class="col-md-3"><div class="card card-stat p-3 bg-white"><h6>Ujian Aktif</h6><h2 id="stat-ujian">0</h2></div></div>
-        <div class="col-md-3"><div class="card card-stat p-3 bg-white"><h6>Total Soal</h6><h2 id="stat-soal">0</h2></div></div>
+        <div class="col-md-3 mb-3"><div class="card card-stat p-3 bg-white"><small class="text-muted">Total Siswa</small><h2 class="mb-0 mt-1" id="stat-siswa">0</h2></div></div>
+        <div class="col-md-3 mb-3"><div class="card card-stat p-3 bg-white"><small class="text-muted">Sedang Mengerjakan</small><h2 class="mb-0 mt-1 text-success" id="stat-online">0</h2></div></div>
+        <div class="col-md-3 mb-3"><div class="card card-stat p-3 bg-white"><small class="text-muted">Sesi Ujian Aktif</small><h2 class="mb-0 mt-1 text-primary" id="stat-ujian">0</h2></div></div>
+        <div class="col-md-3 mb-3"><div class="card card-stat p-3 bg-white"><small class="text-muted">Total Bank Soal</small><h2 class="mb-0 mt-1" id="stat-soal">0</h2></div></div>
+      </div>
+      <div class="alert alert-info mt-2">
+        <b>Alur Pelaksanaan Ujian:</b> Buka menu <b>Status Tes & Peserta</b> &rarr; Pilih Jenis Tes, Kelas, Mata Pelajaran, Gelombang &amp; Sesi &rarr; Centang siswa yang hadir &rarr; Klik <b>Aktifkan Ujian &amp; Terbitkan Token</b>. Token akan langsung tampil untuk dibagikan ke peserta.
       </div>
     </div>
 
+    <!-- HALAMAN: STATUS TES & CENTANG PESERTA PER SESI -->
+    <div id="page-ujian" class="page-section">
+      <div class="row">
+        <div class="col-lg-5 mb-4">
+          <div class="card shadow-sm p-3">
+            <h5 class="mb-3"><i class="fa fa-sliders-h text-primary mr-1"></i> Aktivasi Ujian &amp; Centang Peserta</h5>
+
+            <div class="form-row">
+              <div class="form-group col-md-6">
+                <label class="small font-weight-bold">Status / Jenis Tes</label>
+                <select id="uj-jenis" class="form-control form-control-sm">
+                  <option value="TKA">TKA / Ujian Terpusat</option>
+                  <option value="MANDIRI">Ujian Sekolah / Mandiri</option>
+                </select>
+              </div>
+              <div class="form-group col-md-6">
+                <label class="small font-weight-bold">Kelas</label>
+                <select id="uj-kelas" class="form-control form-control-sm" onchange="renderChecklistSiswa()"></select>
+              </div>
+            </div>
+
+            <div class="form-group" id="wrap-sekolah-target" style="display:none;">
+              <label class="small font-weight-bold">Target Sekolah (Khusus Admin Pusat)</label>
+              <select id="uj-sekolah-target" class="form-control form-control-sm" onchange="renderChecklistSiswa()">
+                <option value="PUSAT">-- Semua Sekolah (Global Pusat) --</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="small font-weight-bold">Mata Pelajaran</label>
+              <select id="uj-mapel" class="form-control form-control-sm"></select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-md-4">
+                <label class="small font-weight-bold">Gelombang</label>
+                <select id="uj-gelombang" class="form-control form-control-sm" onchange="renderChecklistSiswa()">
+                  <option value="ALL">Semua</option>
+                  <option value="1" selected>Gelombang 1</option>
+                  <option value="2">Gelombang 2</option>
+                  <option value="3">Gelombang 3</option>
+                </select>
+              </div>
+              <div class="form-group col-md-4">
+                <label class="small font-weight-bold">Sesi</label>
+                <select id="uj-sesi" class="form-control form-control-sm" onchange="renderChecklistSiswa()">
+                  <option value="ALL">Semua</option>
+                  <option value="1" selected>Sesi 1</option>
+                  <option value="2">Sesi 2</option>
+                  <option value="3">Sesi 3</option>
+                </select>
+              </div>
+              <div class="form-group col-md-4">
+                <label class="small font-weight-bold">Durasi (Menit)</label>
+                <input type="number" id="uj-durasi" class="form-control form-control-sm" value="60" min="5" max="240">
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small font-weight-bold">Pilih Peserta Ujian (<span id="countChecked">0</span> dipilih):</span>
+              <div>
+                <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size:11px;" onclick="toggleAllPeserta(true)">Centang Semua</button>
+                <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2" style="font-size:11px;" onclick="toggleAllPeserta(false)">Kosongkan</button>
+              </div>
+            </div>
+            <input type="text" id="cariPesertaCheck" class="form-control form-control-sm mb-2" placeholder="Cari nama siswa..." onkeyup="renderChecklistSiswa()">
+
+            <div class="checklist-box p-2 mb-3" id="listCheckSiswa">
+              <div class="text-muted small text-center py-3">Memuat daftar siswa...</div>
+            </div>
+
+            <button type="button" id="btnAktivasiUjian" class="btn btn-primary btn-block font-weight-bold" onclick="submitAktivasiUjian()">
+              <i class="fa fa-check-circle mr-1"></i> Aktifkan Ujian &amp; Terbitkan Token
+            </button>
+
+            <div id="boxTokenTerbit" class="token-banner mt-3" style="display:none;">
+              <small class="text-muted d-block">TOKEN UJIAN AKTIF (BAGIKAN KE PESERTA)</small>
+              <div class="token-code" id="dispTokenBaru">-</div>
+              <small id="dispTokenInfo" class="text-dark"></small>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-7 mb-4">
+          <div class="card shadow-sm p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h5 class="mb-0"><i class="fa fa-key text-success mr-1"></i> Daftar Token &amp; Status Ujian</h5>
+              <button class="btn btn-sm btn-outline-secondary" onclick="loadRiwayatUjian()"><i class="fa fa-sync"></i> Refresh</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered table-hover bg-white" style="font-size:12px;">
+                <thead class="bg-light text-center">
+                  <tr>
+                    <th>Token</th>
+                    <th>Tes</th>
+                    <th>Kelas / Mapel</th>
+                    <th>Gel / Sesi</th>
+                    <th>Peserta</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="listRiwayat"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HALAMAN: DATA & SESI SISWA -->
     <div id="page-siswa" class="page-section">
-      <h5>Data Siswa</h5>
-      <div class="card p-3 mt-2 mb-3">
+      <h5>Data Peserta &amp; Pengaturan Gelombang/Sesi</h5>
+      <div class="card p-3 mt-2 mb-3 shadow-sm">
         <div class="row">
-          <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="fSekolah" placeholder="Filter Sekolah..."></div>
-          <div class="col-md-4"><input type="text" class="form-control form-control-sm" id="fKelas" placeholder="Filter Kelas..."></div>
-          <div class="col-md-2"><button class="btn btn-dark btn-sm btn-block" onclick="filterTabelSiswa()">Filter</button></div>
+          <div class="col-md-3 mb-2"><input type="text" class="form-control form-control-sm" id="fSekolah" placeholder="Filter Sekolah..." onkeyup="filterTabelSiswa()"></div>
+          <div class="col-md-3 mb-2"><input type="text" class="form-control form-control-sm" id="fKelas" placeholder="Filter Kelas..." onkeyup="filterTabelSiswa()"></div>
+          <div class="col-md-4 mb-2"><input type="text" class="form-control form-control-sm" id="fNamaSiswa" placeholder="Cari Nama / Username..." onkeyup="filterTabelSiswa()"></div>
+          <div class="col-md-2 mb-2"><button class="btn btn-dark btn-sm btn-block" onclick="loadSiswa()"><i class="fa fa-sync"></i> Muat Ulang</button></div>
         </div>
       </div>
       <div class="table-responsive">
         <table class="table table-sm table-bordered bg-white" style="font-size:12px;">
           <thead class="bg-primary text-white text-center">
-            <tr><th>ID</th><th>Sekolah</th><th>Nama</th><th>Tgl Lahir</th><th>Kelas</th><th>Rombel</th><th>No Induk</th><th>Username</th></tr>
+            <tr>
+              <th>Sekolah</th>
+              <th>Nama</th>
+              <th>Kelas</th>
+              <th>Username</th>
+              <th>Gelombang</th>
+              <th>Sesi</th>
+              <th>Status Ujian</th>
+              <th>Aksi</th>
+            </tr>
           </thead>
           <tbody id="listSiswa"></tbody>
         </table>
       </div>
     </div>
 
-    <div id="page-ujian" class="page-section">
-      <div class="row">
-        <div class="col-md-4">
-          <div class="card p-3">
-            <h6>Buat Token Ujian</h6>
-            <div class="form-group"><label>Kelas</label><select id="uj-kelas" class="form-control form-control-sm"></select></div>
-            <div class="form-group"><label>Mata Pelajaran</label><select id="uj-mapel" class="form-control form-control-sm"></select></div>
-            <div class="form-group"><label>Durasi (Menit)</label><input type="number" id="uj-durasi" class="form-control form-control-sm" value="60"></div>
-            <div class="form-group">
-              <label>Token</label>
-              <div class="input-group">
-                <input type="text" id="uj-token" class="form-control form-control-sm font-weight-bold" readonly>
-                <div class="input-group-append"><button class="btn btn-dark btn-sm" type="button" onclick="generateTokenOnly()">Acak</button></div>
-              </div>
-            </div>
-            <button class="btn btn-primary btn-sm btn-block" onclick="prosesSimpanUjian()">Simpan Token</button>
-          </div>
-        </div>
-        <div class="col-md-8">
-          <div class="card p-3">
-            <h6>Daftar Ujian</h6>
-            <table class="table table-sm table-bordered">
-              <thead class="bg-light text-center"><tr><th>Token</th><th>Kelas</th><th>Mapel</th><th>Status</th><th>Aksi</th></tr></thead>
-              <tbody id="listRiwayat"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
+    <!-- HALAMAN: REKAP HASIL UJIAN -->
     <div id="page-hasil" class="page-section">
-      <h5>Rekap Hasil Ujian</h5>
-      <div class="table-responsive mt-2">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Rekap Hasil Ujian</h5>
+        <button class="btn btn-sm btn-outline-primary" onclick="loadHasil()"><i class="fa fa-sync"></i> Refresh Nilai</button>
+      </div>
+      <div class="table-responsive mt-3">
         <table class="table table-sm table-bordered bg-white" style="font-size:12px;">
           <thead class="bg-info text-white text-center">
             <tr><th>No</th><th>Waktu</th><th>Sekolah</th><th>Nama</th><th>Kelas</th><th>Mapel</th><th>PG</th><th>Uraian</th><th>Total</th></tr>
           </thead>
           <tbody id="listHasil"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- HALAMAN: KELOLA AKUN ADMIN SEKOLAH (KHUSUS ADMIN PUSAT) -->
+    <div id="page-adminusers" class="page-section">
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          <div class="card p-3 shadow-sm">
+            <h6 id="formAdminUserTitle">Tambah / Edit Akun Admin</h6>
+            <input type="hidden" id="au-id">
+            <div class="form-group">
+              <label class="small">Peran (Role)</label>
+              <select id="au-role" class="form-control form-control-sm" onchange="toggleSekolahInputAdmin()">
+                <option value="SEKOLAH">Admin Sekolah</option>
+                <option value="PUSAT">Admin Pusat (Super Admin)</option>
+              </select>
+            </div>
+            <div class="form-group" id="wrap-au-sekolah">
+              <label class="small">Nama Sekolah (Harus sama persis dengan data siswa)</label>
+              <input type="text" id="au-sekolah" class="form-control form-control-sm" placeholder="Contoh: UPTD SDN TOBAI TIMUR 1">
+            </div>
+            <div class="form-group">
+              <label class="small">Nama Operator / Admin</label>
+              <input type="text" id="au-nama" class="form-control form-control-sm" placeholder="Nama lengkap">
+            </div>
+            <div class="form-group">
+              <label class="small">Username Login</label>
+              <input type="text" id="au-username" class="form-control form-control-sm" placeholder="Username">
+            </div>
+            <div class="form-group">
+              <label class="small">Password <small class="text-muted">(Kosongkan jika tidak diubah saat edit)</small></label>
+              <input type="password" id="au-password" class="form-control form-control-sm" placeholder="Password">
+            </div>
+
+            <label class="small font-weight-bold d-block">Hak Akses Admin Sekolah:</label>
+            <div class="custom-control custom-checkbox small mb-1">
+              <input type="checkbox" class="custom-control-input" id="perm-soal">
+              <label class="custom-control-label" for="perm-soal">Upload Soal Ujian Sekolah / Mandiri</label>
+            </div>
+            <div class="custom-control custom-checkbox small mb-1">
+              <input type="checkbox" class="custom-control-input" id="perm-siswa" checked>
+              <label class="custom-control-label" for="perm-siswa">Kelola Gelombang &amp; Sesi Siswa</label>
+            </div>
+            <div class="custom-control custom-checkbox small mb-1">
+              <input type="checkbox" class="custom-control-input" id="perm-reset" checked>
+              <label class="custom-control-label" for="perm-reset">Reset Sesi Siswa Terkendala</label>
+            </div>
+            <div class="custom-control custom-checkbox small mb-3">
+              <input type="checkbox" class="custom-control-input" id="perm-nilai" checked>
+              <label class="custom-control-label" for="perm-nilai">Lihat &amp; Unduh Rekap Nilai</label>
+            </div>
+
+            <button class="btn btn-primary btn-sm btn-block" onclick="saveAdminUser()">Simpan Akun Admin</button>
+            <button class="btn btn-light btn-sm btn-block mt-1" onclick="resetFormAdminUser()">Reset Form</button>
+          </div>
+        </div>
+
+        <div class="col-md-8 mb-3">
+          <div class="card p-3 shadow-sm">
+            <h6>Daftar Akun Admin Terdaftar</h6>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered bg-white" style="font-size:12px;">
+                <thead class="bg-dark text-white text-center">
+                  <tr>
+                    <th>Username</th>
+                    <th>Nama</th>
+                    <th>Role</th>
+                    <th>Sekolah</th>
+                    <th>Hak Akses</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="listAdminUsers"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DAFTAR PESERTA PER TOKEN -->
+<div class="modal fade" id="modalPesertaToken" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Daftar Peserta Token: <b id="modalTokenTitle" class="text-primary"></b></h5>
+        <button type="button" class="close" data-dismiss="modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <table class="table table-sm table-bordered" style="font-size:12px;">
+          <thead class="bg-light text-center">
+            <tr><th>No</th><th>Nama Siswa</th><th>Kelas</th><th>Sekolah</th><th>Gel / Sesi</th></tr>
+          </thead>
+          <tbody id="tbodyPesertaToken"></tbody>
         </table>
       </div>
     </div>
@@ -159,6 +362,7 @@
 let adminSession = JSON.parse(sessionStorage.getItem("admin_session") || "{}");
 let adminToken = sessionStorage.getItem("admin_token") || "";
 let ALL_SISWA = [];
+let ALL_ADMIN_USERS = [];
 
 function adminHeaders(includeJson = false) {
   const h = { "x-admin-token": adminToken };
@@ -184,19 +388,23 @@ function showAdminPanel() {
   $("#loginGate").hide();
   $("#wrapper").css("display", "flex");
 
-  const labelRole = adminSession.role === "PUSAT"
-    ? "Admin Pusat"
-    : `Admin Sekolah (${adminSession.sekolah || "-"})`;
+  const isPusat = adminSession.role === "PUSAT";
+  const labelRole = isPusat
+    ? "Admin Pusat (Super Admin)"
+    : `Admin Sekolah: ${adminSession.sekolah || "-"}`;
 
-  $("#adminTitle").text(`Panel Management CBT - ${labelRole}`);
+  $("#adminTitle").text("Panel Management CBT");
   $("#sidebarRoleBadge").text(labelRole);
+  $("#badgeSekolahHeader").text(labelRole);
 
-  if (adminSession.role !== "PUSAT") {
-    $("#fSekolah").val(adminSession.sekolah || "").prop("disabled", true);
-    $("#menu-ujian").hide();
-  } else {
+  if (isPusat) {
+    $("#menu-admin-users").show();
+    $("#wrap-sekolah-target").show();
     $("#fSekolah").prop("disabled", false);
-    $("#menu-ujian").show();
+  } else {
+    $("#menu-admin-users").hide();
+    $("#wrap-sekolah-target").hide();
+    $("#fSekolah").val(adminSession.sekolah || "").prop("disabled", true);
   }
 
   loadDashboard();
@@ -262,11 +470,13 @@ function showPage(pageId, el) {
   $(el).parent().addClass("active");
 
   if (pageId === "dashboard") loadDashboard();
+  if (pageId === "ujian") initUjianPage();
   if (pageId === "siswa") loadSiswa();
-  if (pageId === "ujian") loadUjianPage();
   if (pageId === "hasil") loadHasil();
+  if (pageId === "adminusers") loadAdminUsers();
 }
 
+// ================= DASHBOARD =================
 function loadDashboard() {
   fetch("/api/ujian?action=getDashboardData", { headers: adminHeaders(false) })
     .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
@@ -279,6 +489,215 @@ function loadDashboard() {
     });
 }
 
+// ================= STATUS TES & CENTANG PESERTA PER SESI =================
+function initUjianPage() {
+  // Muat referensi mapel & kelas
+  fetch("/api/ujian?action=getReferensi", { headers: adminHeaders(false) })
+    .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
+    .then(ref => {
+      if (!ref) return;
+      let kHtml = '<option value="">-- Pilih Kelas --</option>';
+      let mHtml = '<option value="">-- Pilih Mapel --</option>';
+      (ref.kelas || []).forEach(k => kHtml += `<option value="${k}">${k}</option>`);
+      (ref.mapel || []).forEach(m => mHtml += `<option value="${m}">${m}</option>`);
+      $("#uj-kelas").html(kHtml);
+      $("#uj-mapel").html(mHtml);
+    });
+
+  // Muat daftar siswa untuk checklist
+  fetch("/api/ujian?action=getAllSiswa", { headers: adminHeaders(false) })
+    .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
+    .then(res => {
+      if (!res) return;
+      ALL_SISWA = Array.isArray(res) ? res : [];
+
+      if (adminSession.role === "PUSAT") {
+        const sekolahUnik = [...new Set(ALL_SISWA.map(s => s.sekolah).filter(Boolean))].sort();
+        let sOpt = '<option value="PUSAT">-- Semua Sekolah (Global Pusat) --</option>';
+        sekolahUnik.forEach(sek => sOpt += `<option value="${sek}">${sek}</option>`);
+        $("#uj-sekolah-target").html(sOpt);
+      }
+
+      // Jika kelas masih kosong, isi otomatis kelas unik dari data siswa bila referensi kosong
+      if ($("#uj-kelas option").length <= 1) {
+        const kelasUnik = [...new Set(ALL_SISWA.map(s => s.kelas).filter(Boolean))].sort();
+        let kHtml = '<option value="">-- Pilih Kelas --</option>';
+        kelasUnik.forEach(k => kHtml += `<option value="${k}">${k}</option>`);
+        $("#uj-kelas").html(kHtml);
+      }
+
+      renderChecklistSiswa();
+    });
+
+  loadRiwayatUjian();
+}
+
+function renderChecklistSiswa() {
+  const kls = ($("#uj-kelas").val() || "").trim();
+  const gel = $("#uj-gelombang").val();
+  const sesi = $("#uj-sesi").val();
+  const keyword = ($("#cariPesertaCheck").val() || "").toLowerCase();
+  const sekTarget = adminSession.role === "PUSAT" ? $("#uj-sekolah-target").val() : adminSession.sekolah;
+
+  const filtered = ALL_SISWA.filter(s => {
+    if (sekTarget && sekTarget !== "PUSAT" && s.sekolah !== sekTarget) return false;
+    if (kls && s.kelas !== kls) return false;
+    if (gel !== "ALL" && String(s.gelombang || "1") !== gel) return false;
+    if (sesi !== "ALL" && String(s.sesi || "1") !== sesi) return false;
+    if (keyword && !(s.nama || "").toLowerCase().includes(keyword) && !(s.username || "").toLowerCase().includes(keyword)) {
+      return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    $("#listCheckSiswa").html('<div class="text-muted small text-center py-3">Tidak ada siswa yang sesuai filter Kelas / Gelombang / Sesi.</div>');
+    updateCountChecked();
+    return;
+  }
+
+  let html = "";
+  filtered.forEach(s => {
+    html += `
+      <div class="custom-control custom-checkbox py-1 border-bottom">
+        <input type="checkbox" class="custom-control-input chk-peserta" id="chk_${s.studentId}" value="${s.studentId}" checked onchange="updateCountChecked()">
+        <label class="custom-control-label small d-flex justify-content-between pr-2" for="chk_${s.studentId}">
+          <span><b>${s.nama}</b> <span class="text-muted">(${s.kelas})</span></span>
+          <span class="badge badge-light border">Gel ${s.gelombang || 1} / Sesi ${s.sesi || 1}</span>
+        </label>
+      </div>`;
+  });
+  $("#listCheckSiswa").html(html);
+  updateCountChecked();
+}
+
+function toggleAllPeserta(checked) {
+  $(".chk-peserta").prop("checked", checked);
+  updateCountChecked();
+}
+
+function updateCountChecked() {
+  $("#countChecked").text($(".chk-peserta:checked").length);
+}
+
+function submitAktivasiUjian() {
+  const jenisUjian = $("#uj-jenis").val();
+  const kelas = $("#uj-kelas").val();
+  const mapel = $("#uj-mapel").val();
+  const gelombang = $("#uj-gelombang").val() === "ALL" ? "1" : $("#uj-gelombang").val();
+  const sesi = $("#uj-sesi").val() === "ALL" ? "1" : $("#uj-sesi").val();
+  const durasi = $("#uj-durasi").val();
+  const sekolahTarget = adminSession.role === "PUSAT" ? $("#uj-sekolah-target").val() : adminSession.sekolah;
+
+  const selectedStudentIds = [];
+  $(".chk-peserta:checked").each(function() {
+    selectedStudentIds.push($(this).val());
+  });
+
+  if (!kelas || !mapel) {
+    return Swal.fire("Perhatian", "Pilih Kelas dan Mata Pelajaran terlebih dahulu.", "warning");
+  }
+  if (selectedStudentIds.length === 0) {
+    return Swal.fire("Perhatian", "Centang minimal 1 siswa yang akan mengikuti ujian.", "warning");
+  }
+
+  $("#btnAktivasiUjian").prop("disabled", true).html('<i class="fa fa-spinner fa-spin mr-1"></i> Menerbitkan Token...');
+
+  fetch("/api/ujian?action=aktivasiSesiUjian", {
+    method: "POST",
+    headers: adminHeaders(true),
+    body: JSON.stringify({
+      jenisUjian,
+      kelas,
+      mapel,
+      gelombang,
+      sesi,
+      durasi,
+      sekolahTarget,
+      selectedStudentIds
+    })
+  })
+  .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
+  .then(res => {
+    $("#btnAktivasiUjian").prop("disabled", false).html('<i class="fa fa-check-circle mr-1"></i> Aktifkan Ujian &amp; Terbitkan Token');
+    if (!res) return;
+    if (res.status === "SUCCESS") {
+      $("#dispTokenBaru").text(res.token);
+      $("#dispTokenInfo").text(`${mapel} (${kelas}) | Gelombang ${gelombang} Sesi ${sesi} | ${res.jumlahPeserta} Peserta`);
+      $("#boxTokenTerbit").show();
+      Swal.fire("Ujian Aktif!", `Token ujian: ${res.token} (${res.jumlahPeserta} peserta terdaftar)`, "success");
+      loadRiwayatUjian();
+    } else {
+      Swal.fire("Gagal", res.error || "Gagal mengaktifkan ujian.", "error");
+    }
+  })
+  .catch(() => {
+    $("#btnAktivasiUjian").prop("disabled", false).html('<i class="fa fa-check-circle mr-1"></i> Aktifkan Ujian &amp; Terbitkan Token');
+    Swal.fire("Error", "Koneksi bermasalah.", "error");
+  });
+}
+
+function loadRiwayatUjian() {
+  fetch("/api/ujian?action=getRiwayatUjian", { headers: adminHeaders(false) })
+    .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
+    .then(res => {
+      if (!res) return;
+      let html = "";
+      (res || []).forEach(r => {
+        const isAktif = r.status === "AKTIF";
+        html += `
+          <tr class="text-center">
+            <td><b class="text-primary" style="font-size:14px; letter-spacing:1px;">${r.token}</b></td>
+            <td><span class="badge ${r.jenisUjian === 'TKA' ? 'badge-info' : 'badge-secondary'}">${r.jenisUjian}</span></td>
+            <td class="text-left"><b>${r.mapel}</b><br><small class="text-muted">${r.kelas} (${r.durasi} mnt)</small></td>
+            <td>Gel ${r.gelombang} / Sesi ${r.sesi}</td>
+            <td><button class="btn btn-outline-info btn-sm py-0 px-2" onclick="lihatPesertaToken('${r.token}')">${r.jumlahPeserta} Siswa</button></td>
+            <td><span class="badge ${isAktif ? 'badge-success' : 'badge-secondary'}">${r.status}</span></td>
+            <td>
+              <button class="btn btn-sm ${isAktif ? 'btn-warning' : 'btn-success'}" title="Ubah Status" onclick="toggleUjian('${r.token}','${r.status}')">${isAktif ? 'OFF' : 'ON'}</button>
+              <button class="btn btn-sm btn-danger" title="Hapus" onclick="hapusUjian('${r.token}')"><i class="fa fa-trash"></i></button>
+            </td>
+          </tr>`;
+      });
+      $("#listRiwayat").html(html || '<tr><td colspan="7" class="text-center text-muted">Belum ada token ujian.</td></tr>');
+    });
+}
+
+function lihatPesertaToken(token) {
+  $("#modalTokenTitle").text(token);
+  $("#tbodyPesertaToken").html('<tr><td colspan="5" class="text-center">Memuat...</td></tr>');
+  $("#modalPesertaToken").modal("show");
+
+  fetch(`/api/ujian?action=getPesertaByToken&token=${encodeURIComponent(token)}`, { headers: adminHeaders(false) })
+    .then(r => r.json())
+    .then(list => {
+      let html = "";
+      (list || []).forEach((p, idx) => {
+        html += `<tr><td class="text-center">${idx + 1}</td><td>${p.nama}</td><td class="text-center">${p.kelas}</td><td>${p.sekolah}</td><td class="text-center">Gel ${p.gelombang} / Sesi ${p.sesi}</td></tr>`;
+      });
+      $("#tbodyPesertaToken").html(html || '<tr><td colspan="5" class="text-center text-muted">Tidak ada peserta.</td></tr>');
+    });
+}
+
+function toggleUjian(token, curStatus) {
+  const nextStatus = curStatus === "AKTIF" ? "NONAKTIF" : "AKTIF";
+  fetch("/api/ujian?action=setUjianStatus", {
+    method: "POST",
+    headers: adminHeaders(true),
+    body: JSON.stringify({ token, status: nextStatus })
+  }).then(r => { if (handleApiAuthError(r)) return; loadRiwayatUjian(); });
+}
+
+function hapusUjian(token) {
+  if (!confirm("Hapus token ujian ini beserta daftar pesertanya?")) return;
+  fetch("/api/ujian?action=hapusUjian", {
+    method: "POST",
+    headers: adminHeaders(true),
+    body: JSON.stringify({ token })
+  }).then(r => { if (handleApiAuthError(r)) return; loadRiwayatUjian(); });
+}
+
+// ================= DATA & SESI SISWA =================
 function loadSiswa() {
   fetch("/api/ujian?action=getAllSiswa", { headers: adminHeaders(false) })
     .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
@@ -292,95 +711,94 @@ function loadSiswa() {
 function filterTabelSiswa() {
   const sek = ($("#fSekolah").val() || "").toLowerCase();
   const kls = ($("#fKelas").val() || "").toLowerCase();
+  const nm = ($("#fNamaSiswa").val() || "").toLowerCase();
+
   const filtered = ALL_SISWA.filter(s =>
     (s.sekolah || "").toLowerCase().includes(sek) &&
-    (s.kelas || "").toLowerCase().includes(kls)
+    (s.kelas || "").toLowerCase().includes(kls) &&
+    ((s.nama || "").toLowerCase().includes(nm) || (s.username || "").toLowerCase().includes(nm))
   );
+
   let html = "";
   filtered.forEach(s => {
-    html += `<tr><td>${s.studentId}</td><td>${s.sekolah}</td><td>${s.nama}</td><td>${s.tglLahir || ""}</td><td>${s.kelas}</td><td>${s.rombel || ""}</td><td>${s.noInduk || ""}</td><td><b>${s.username}</b></td></tr>`;
+    const statusBadge = s.isOnline
+      ? '<span class="badge badge-warning">Sedang Ujian</span>'
+      : '<span class="badge badge-light border">Standby</span>';
+    const resetBtn = s.isOnline
+      ? `<button class="btn btn-danger btn-sm py-0 px-2" onclick="resetSesiSiswa('${s.studentId}', '${s.nama}')">Reset Sesi</button>`
+      : '-';
+
+    html += `
+      <tr>
+        <td>${s.sekolah || "-"}</td>
+        <td><b>${s.nama}</b></td>
+        <td class="text-center">${s.kelas}</td>
+        <td>${s.username}</td>
+        <td class="text-center">
+          <select class="form-control form-control-sm py-0" style="height:26px;" onchange="ubahSesiSiswa('${s.studentId}', this.value, '${s.sesi || 1}')">
+            <option value="1" ${String(s.gelombang) === '1' ? 'selected' : ''}>Gel 1</option>
+            <option value="2" ${String(s.gelombang) === '2' ? 'selected' : ''}>Gel 2</option>
+            <option value="3" ${String(s.gelombang) === '3' ? 'selected' : ''}>Gel 3</option>
+          </select>
+        </td>
+        <td class="text-center">
+          <select class="form-control form-control-sm py-0" style="height:26px;" onchange="ubahSesiSiswa('${s.studentId}', '${s.gelombang || 1}', this.value)">
+            <option value="1" ${String(s.sesi) === '1' ? 'selected' : ''}>Sesi 1</option>
+            <option value="2" ${String(s.sesi) === '2' ? 'selected' : ''}>Sesi 2</option>
+            <option value="3" ${String(s.sesi) === '3' ? 'selected' : ''}>Sesi 3</option>
+          </select>
+        </td>
+        <td class="text-center">${statusBadge}</td>
+        <td class="text-center">${resetBtn}</td>
+      </tr>`;
   });
-  $("#listSiswa").html(html);
+  $("#listSiswa").html(html || '<tr><td colspan="8" class="text-center text-muted">Tidak ada data siswa.</td></tr>');
 }
 
-function loadUjianPage() {
-  generateTokenOnly();
-  fetch("/api/ujian?action=getReferensi", { headers: adminHeaders(false) })
-    .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
-    .then(ref => {
-      if (!ref) return;
-      let kHtml = '<option value="">-- Pilih Kelas --</option>';
-      let mHtml = '<option value="">-- Pilih Mapel --</option>';
-      (ref.kelas || []).forEach(k => kHtml += `<option value="${k}">${k}</option>`);
-      (ref.mapel || []).forEach(m => mHtml += `<option value="${m}">${m}</option>`);
-      $("#uj-kelas").html(kHtml);
-      $("#uj-mapel").html(mHtml);
-    });
-
-  fetch("/api/ujian?action=getRiwayatUjian", { headers: adminHeaders(false) })
-    .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
-    .then(res => {
-      if (!res) return;
-      let html = "";
-      (res || []).forEach(r => {
-        const isAktif = r.status === "AKTIF";
-        html += `<tr class="text-center"><td><b>${r.token}</b></td><td>${r.kelas}</td><td>${r.mapel}</td><td><span class="badge ${isAktif ? "badge-success" : "badge-secondary"}">${r.status}</span></td><td><button class="btn btn-sm ${isAktif ? "btn-warning" : "btn-success"}" onclick="toggleUjian('${r.token}','${r.status}')">${isAktif ? "OFF" : "ON"}</button> <button class="btn btn-sm btn-danger" onclick="hapusUjian('${r.token}')"><i class="fa fa-trash"></i></button></td></tr>`;
-      });
-      $("#listRiwayat").html(html);
-    });
-}
-
-function generateTokenOnly() {
-  $("#uj-token").val(Math.random().toString(36).substring(2, 8).toUpperCase());
-}
-
-function prosesSimpanUjian() {
-  const payload = {
-    token: $("#uj-token").val(),
-    kelas: $("#uj-kelas").val(),
-    mapel: $("#uj-mapel").val(),
-    durasi: $("#uj-durasi").val()
-  };
-  if (!payload.token || !payload.kelas || !payload.mapel || !payload.durasi) {
-    return Swal.fire("Error", "Lengkapi data ujian.", "error");
-  }
-  fetch("/api/ujian?action=simpanUjian", {
+function ubahSesiSiswa(studentId, gelombang, sesi) {
+  fetch("/api/ujian?action=updateSiswaSesi", {
     method: "POST",
     headers: adminHeaders(true),
-    body: JSON.stringify(payload)
+    body: JSON.stringify({ studentId, gelombang, sesi })
   })
-  .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
+  .then(r => r.json())
   .then(res => {
-    if (!res) return;
-    if (res === "SUCCESS") {
-      Swal.fire("Berhasil", "Token disimpan.", "success");
-      loadUjianPage();
+    if (res.status === "SUCCESS") {
+      const target = ALL_SISWA.find(x => x.studentId === studentId);
+      if (target) { target.gelombang = gelombang; target.sesi = sesi; }
     } else {
-      Swal.fire("Gagal", res.error || "Gagal menyimpan.", "error");
+      Swal.fire("Gagal", res.error || "Gagal memperbarui sesi siswa.", "error");
     }
   });
 }
 
-function toggleUjian(token, curStatus) {
-  const nextStatus = curStatus === "AKTIF" ? "NONAKTIF" : "AKTIF";
-  fetch("/api/ujian?action=setUjianStatus", {
-    method: "POST",
-    headers: adminHeaders(true),
-    body: JSON.stringify({ token, status: nextStatus })
-  })
-  .then(r => { if (handleApiAuthError(r)) return; loadUjianPage(); });
+function resetSesiSiswa(studentId, nama) {
+  Swal.fire({
+    title: "Reset Sesi Ujian?",
+    text: `Sesi aktif milik ${nama} akan ditutup agar siswa bisa login kembali.`,
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Ya, Reset"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch("/api/ujian?action=resetSesiSiswa", {
+      method: "POST",
+      headers: adminHeaders(true),
+      body: JSON.stringify({ studentId })
+    })
+    .then(res => res.json())
+    .then(res => {
+      if (res.status === "SUCCESS") {
+        Swal.fire("Berhasil", "Sesi siswa telah direset.", "success");
+        loadSiswa();
+      } else {
+        Swal.fire("Gagal", res.error || "Gagal mereset sesi.", "error");
+      }
+    });
+  });
 }
 
-function hapusUjian(token) {
-  if (!confirm("Hapus token ujian ini?")) return;
-  fetch("/api/ujian?action=hapusUjian", {
-    method: "POST",
-    headers: adminHeaders(true),
-    body: JSON.stringify({ token })
-  })
-  .then(r => { if (handleApiAuthError(r)) return; loadUjianPage(); });
-}
-
+// ================= HASIL UJIAN =================
 function loadHasil() {
   fetch("/api/ujian?action=getRekapHasil", { headers: adminHeaders(false) })
     .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
@@ -390,8 +808,126 @@ function loadHasil() {
       (res || []).forEach((h, i) => {
         html += `<tr><td class="text-center">${i + 1}</td><td>${h.waktu}</td><td>${h.sekolah}</td><td><b>${h.nama}</b></td><td>${h.kelas}</td><td>${h.mapel}</td><td class="text-right">${h.pg}</td><td class="text-right">${h.uraian}</td><td class="text-right"><b>${h.total}</b></td></tr>`;
       });
-      $("#listHasil").html(html);
+      $("#listHasil").html(html || '<tr><td colspan="9" class="text-center text-muted">Belum ada hasil ujian.</td></tr>');
     });
+}
+
+// ================= AKUN ADMIN SEKOLAH (ADMIN PUSAT) =================
+function toggleSekolahInputAdmin() {
+  if ($("#au-role").val() === "PUSAT") {
+    $("#wrap-au-sekolah").hide();
+  } else {
+    $("#wrap-au-sekolah").show();
+  }
+}
+
+function loadAdminUsers() {
+  fetch("/api/ujian?action=getAdminUsers", { headers: adminHeaders(false) })
+    .then(r => { if (handleApiAuthError(r)) return null; return r.json(); })
+    .then(res => {
+      if (!res) return;
+      ALL_ADMIN_USERS = Array.isArray(res) ? res : [];
+      let html = "";
+      ALL_ADMIN_USERS.forEach(u => {
+        const perms = [];
+        if (u.can_upload_soal) perms.push("Upload Soal");
+        if (u.can_manage_siswa) perms.push("Kelola Siswa");
+        if (u.can_reset_siswa) perms.push("Reset Sesi");
+        if (u.can_export_nilai) perms.push("Rekap Nilai");
+
+        html += `
+          <tr>
+            <td><b>${u.username}</b></td>
+            <td>${u.nama_admin || "-"}</td>
+            <td class="text-center"><span class="badge ${u.role === 'PUSAT' ? 'badge-danger' : 'badge-primary'}">${u.role}</span></td>
+            <td>${u.sekolah || "-"}</td>
+            <td><small>${u.role === 'PUSAT' ? 'Semua Akses' : (perms.join(', ') || '-')}</small></td>
+            <td class="text-center">
+              <button class="btn btn-sm btn-warning py-0 px-2" onclick="editAdminUser(${u.id})">Edit</button>
+              <button class="btn btn-sm btn-danger py-0 px-2" onclick="deleteAdminUser(${u.id}, '${u.username}')"><i class="fa fa-trash"></i></button>
+            </td>
+          </tr>`;
+      });
+      $("#listAdminUsers").html(html);
+    });
+}
+
+function editAdminUser(id) {
+  const u = ALL_ADMIN_USERS.find(x => x.id === id);
+  if (!u) return;
+  $("#au-id").val(u.id);
+  $("#au-role").val(u.role);
+  toggleSekolahInputAdmin();
+  $("#au-sekolah").val(u.sekolah || "");
+  $("#au-nama").val(u.nama_admin || "");
+  $("#au-username").val(u.username || "");
+  $("#au-password").val("");
+  $("#perm-soal").prop("checked", Boolean(u.can_upload_soal));
+  $("#perm-siswa").prop("checked", Boolean(u.can_manage_siswa));
+  $("#perm-reset").prop("checked", Boolean(u.can_reset_siswa));
+  $("#perm-nilai").prop("checked", Boolean(u.can_export_nilai));
+}
+
+function resetFormAdminUser() {
+  $("#au-id").val("");
+  $("#au-role").val("SEKOLAH");
+  toggleSekolahInputAdmin();
+  $("#au-sekolah").val("");
+  $("#au-nama").val("");
+  $("#au-username").val("");
+  $("#au-password").val("");
+  $("#perm-soal").prop("checked", false);
+  $("#perm-siswa").prop("checked", true);
+  $("#perm-reset").prop("checked", true);
+  $("#perm-nilai").prop("checked", true);
+}
+
+function saveAdminUser() {
+  const payload = {
+    id: $("#au-id").val() || null,
+    role: $("#au-role").val(),
+    sekolah: $("#au-sekolah").val(),
+    namaAdmin: $("#au-nama").val(),
+    username: $("#au-username").val(),
+    password: $("#au-password").val(),
+    canUploadSoal: $("#perm-soal").is(":checked"),
+    canManageSiswa: $("#perm-siswa").is(":checked"),
+    canResetSiswa: $("#perm-reset").is(":checked"),
+    canExportNilai: $("#perm-nilai").is(":checked")
+  };
+
+  fetch("/api/ujian?action=saveAdminUser", {
+    method: "POST",
+    headers: adminHeaders(true),
+    body: JSON.stringify(payload)
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.status === "SUCCESS") {
+      Swal.fire("Tersimpan", "Data akun admin berhasil disimpan.", "success");
+      resetFormAdminUser();
+      loadAdminUsers();
+    } else {
+      Swal.fire("Gagal", res.error || "Gagal menyimpan akun admin.", "error");
+    }
+  });
+}
+
+function deleteAdminUser(id, username) {
+  if (!confirm(`Hapus akun admin "${username}"?`)) return;
+  fetch("/api/ujian?action=deleteAdminUser", {
+    method: "POST",
+    headers: adminHeaders(true),
+    body: JSON.stringify({ id })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.status === "SUCCESS") {
+      loadAdminUsers();
+    } else {
+      Swal.fire("Gagal", res.error || "Gagal menghapus.", "error");
+    }
+  });
 }
 </script>
 </body>
