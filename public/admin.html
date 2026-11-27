@@ -110,7 +110,7 @@
       </div>
     </div>
 
-    <!-- DATA SISWA (IMPORT CSV TANPA GELOMBANG/SESI/RUANG/USERNAME/PASSWORD - OTOMATIS) -->
+    <!-- DATA SISWA -->
     <div id="page-siswa" class="page-section">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <div>
@@ -168,7 +168,7 @@
       </div>
     </div>
 
-    <!-- MENU BARU: KELOLA SISWA (CENTANG GELOMBANG, SESI, RUANG) -->
+    <!-- MENU KELOLA SISWA (CENTANG GELOMBANG, SESI, RUANG) -->
     <div id="page-kelolasiswa" class="page-section">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <div>
@@ -247,7 +247,7 @@
       </div>
     </div>
 
-    <!-- MENU BARU: KELOMPOK TES -->
+    <!-- MENU KELOMPOK TES -->
     <div id="page-kelompoktes" class="page-section">
       <div class="row">
         <div class="col-md-5 mb-3">
@@ -382,12 +382,12 @@
       </div>
     </div>
 
-    <!-- KELOLA UJIAN (MENGGUNAKAN KELOMPOK TES) -->
+    <!-- KELOLA UJIAN -->
     <div id="page-ujian" class="page-section">
       <div id="panel-jadwal-pusat" class="card p-3 shadow-sm mb-4" style="display:none;">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h5 class="mb-0"><i class="fa fa-clock text-primary mr-1"></i> Pengaturan Jadwal &amp; Paket Soal Ujian (Admin Pusat)</h5>
-          <small class="text-muted">Contoh: Senin Sesi 1 - TKA Matematika, jam mulai s.d. selesai.</small>
+          <small class="text-muted">Zona Waktu: WIB (UTC+7)</small>
         </div>
         <hr class="my-2">
 
@@ -445,11 +445,11 @@
             <input type="number" id="jdw-durasi" class="form-control form-control-sm" value="60" min="5" max="240">
           </div>
           <div class="form-group col-md-2">
-            <label class="small font-weight-bold">Jam Mulai</label>
+            <label class="small font-weight-bold">Jam Mulai (WIB)</label>
             <input type="datetime-local" id="jdw-mulai" class="form-control form-control-sm">
           </div>
           <div class="form-group col-md-2">
-            <label class="small font-weight-bold">Jam Selesai</label>
+            <label class="small font-weight-bold">Jam Selesai (WIB)</label>
             <input type="datetime-local" id="jdw-selesai" class="form-control form-control-sm">
           </div>
           <div class="form-group col-md-3">
@@ -515,7 +515,7 @@
                   <tr>
                     <th>Sesi / Jadwal</th>
                     <th>Kelas / Mapel / Paket</th>
-                    <th>Rentang Jam</th>
+                    <th>Rentang Jam (WIB)</th>
                     <th>Status Pusat</th>
                     <th id="th-aksi-jadwal">Aksi</th>
                   </tr>
@@ -775,6 +775,42 @@
   function normalizeRuang(val) {
     const r = String(val ?? "").trim();
     return r || "Ruang 1";
+  }
+
+  // Konversi nilai <input type="datetime-local"> ke ISO string eksplisit WIB (+07:00)
+  function toWibIsoString(localVal) {
+    const raw = String(localVal || "").trim();
+    if (!raw) return null;
+    const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) ? `${raw}:00` : raw;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalized)) {
+      const dt = new Date(`${normalized}+07:00`);
+      return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+    }
+    const fallback = new Date(normalized);
+    return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString();
+  }
+
+  // Tampilkan timestamp server selalu dalam format WIB (Asia/Jakarta) tanpa bergeser +7 jam
+  function formatWibDateTime(rawVal, fallbackMs) {
+    let dt = null;
+    if (typeof fallbackMs === "number" && !Number.isNaN(fallbackMs)) {
+      dt = new Date(fallbackMs);
+    } else if (rawVal) {
+      const s = String(rawVal).trim();
+      const iso = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)
+        ? s.replace(" ", "T") + "+07:00"
+        : s;
+      dt = new Date(iso);
+    }
+    if (!dt || Number.isNaN(dt.getTime())) return "-";
+    return dt.toLocaleString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
   }
 
   $(document).ready(function() {
@@ -1062,7 +1098,7 @@
     reader.readAsText(file);
   }
 
-  // MENU BARU: KELOLA SISWA (CENTANG GELOMBANG, SESI, RUANG)
+  // MENU KELOLA SISWA
   function loadKelolaSiswa() {
     const colspan = isAdminPusat() ? 9 : 8;
     $("#listKelolaSiswa").html(`<tr><td colspan='${colspan}' class='text-center'>Memuat data siswa...</td></tr>`);
@@ -1153,7 +1189,7 @@
     });
   }
 
-  // MENU BARU: KELOMPOK TES
+  // MENU KELOMPOK TES
   function initKelompokTes() {
     fetch(buildApiUrl("getAllSiswa"))
       .then(r => r.json())
@@ -1415,7 +1451,7 @@
     });
   }
 
-  // KELOLA UJIAN (MENGGUNAKAN KELOMPOK TES)
+  // KELOLA UJIAN
   function initUjian() {
     fetch(buildApiUrl("getDaftarSoal"))
       .then(r => r.json())
@@ -1505,8 +1541,8 @@
       gelombang: $("#jdw-gel").val(),
       sesi: $("#jdw-sesi").val(),
       durasi: $("#jdw-durasi").val(),
-      mulaiAt: $("#jdw-mulai").val(),
-      selesaiAt: $("#jdw-selesai").val(),
+      mulaiAt: toWibIsoString($("#jdw-mulai").val()),
+      selesaiAt: toWibIsoString($("#jdw-selesai").val()),
       aktifPusat: true
     });
 
@@ -1572,8 +1608,8 @@
 
     let html = "";
     ALL_JADWAL.forEach(j => {
-      const mulaiFmt = j.mulai_at ? new Date(j.mulai_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "-";
-      const selesaiFmt = j.selesai_at ? new Date(j.selesai_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "-";
+      const mulaiFmt = formatWibDateTime(j.mulai_at, j.mulaiMs);
+      const selesaiFmt = formatWibDateTime(j.selesai_at, j.selesaiMs);
 
       let badgeStatus = '<span class="badge badge-secondary">NONAKTIF</span>';
       if (j.sedangBerjalan) badgeStatus = '<span class="badge badge-success">AKTIF (JAM TES)</span>';
