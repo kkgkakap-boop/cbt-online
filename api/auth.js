@@ -42,8 +42,14 @@ async function verifyAndUpgradePassword(rawPass, storedPass, tableName, idColumn
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ status: 'ERROR', data: 'Method not allowed' });
+  const method = (req.method || '').toUpperCase();
+
+  if (method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+
+  if (method !== 'POST') {
+    return res.status(405).json({ status: 'ERROR', data: `Method not allowed (${method || 'UNKNOWN'})` });
   }
 
   if (!supabase) {
@@ -59,7 +65,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { action, username, password } = req.body || {};
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const { action, username, password } = body;
     const cleanUser = (username || '').toString().trim();
     const rawPass = (password || '').toString();
 
