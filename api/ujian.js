@@ -36,12 +36,10 @@ function deriveSchoolCode(sekolahName, explicitIdSekolah) {
   const raw = String(sekolahName || "").trim().toUpperCase();
   if (!raw) return "01";
 
-  // Ambil angka jika ada (misal: "UPTD SDN TOBAI TIMUR 1" -> "01", "SDN 2" -> "02")
   const digits = raw.replace(/\D/g, "");
-  // Buat hash pendek 2 digit + angka sekolah agar unik antar sekolah
   let hash = 0;
   for (let i = 0; i < raw.length; i++) {
-    hash = (hash * 31 + raw.charCodeAt(i)) % 90 + 10; // 10..99
+    hash = (hash * 31 + raw.charCodeAt(i)) % 90 + 10;
   }
   const suffixNum = digits ? digits.padStart(2, "0") : "01";
   return `${hash}${suffixNum}`;
@@ -52,9 +50,20 @@ function sanitizeClassCode(kelas) {
   return k || "0";
 }
 
+function parseDateMs(val) {
+  if (!val) return NaN;
+  const s = String(val).trim();
+  // Jika string ISO/timestamp tidak memiliki Z atau offset zona waktu, anggap WIB (+07:00)
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+    const isoWib = s.replace(" ", "T") + "+07:00";
+    return new Date(isoWib).getTime();
+  }
+  return new Date(s).getTime();
+}
+
 function isWithinTimeWindow(mulaiAt, selesaiAt, nowMs = Date.now()) {
-  const startMs = mulaiAt ? new Date(mulaiAt).getTime() : -Infinity;
-  const endMs = selesaiAt ? new Date(selesaiAt).getTime() : Infinity;
+  const startMs = mulaiAt ? parseDateMs(mulaiAt) : -Infinity;
+  const endMs = selesaiAt ? parseDateMs(selesaiAt) : Infinity;
   if (Number.isNaN(startMs) || Number.isNaN(endMs)) return false;
   return nowMs >= startMs && nowMs <= endMs;
 }
@@ -108,7 +117,7 @@ export default async function handler(req, res) {
   try {
     // 1. DASHBOARD
     if (action === "getDashboardData") {
-      let siswaQuery = supabase.from("siswa").select("id, is_online, sekolah");
+      let siswaQuery = supabase.from("siswa").select("*");
       if (!isPusat && adminSekolah) {
         siswaQuery = siswaQuery.eq("sekolah", adminSekolah);
       }
@@ -141,7 +150,7 @@ export default async function handler(req, res) {
     if (action === "getAllSiswa") {
       let q = supabase
         .from("siswa")
-        .select("student_id, nama, jenis_kelamin, tanggal_lahir, kelas, rombel, gelombang, sesi, ruang, sekolah, username, password, is_online")
+        .select("*")
         .order("kelas", { ascending: true })
         .order("username", { ascending: true });
 
@@ -153,7 +162,7 @@ export default async function handler(req, res) {
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
 
       const mapped = (data || []).map((s) => ({
-        studentId: s.student_id,
+        studentId: s.student_id || String(s.id),
         nama: s.nama,
         jenisKelamin: s.jenis_kelamin || "-",
         tglLahir: s.tanggal_lahir || "-",
@@ -182,7 +191,6 @@ export default async function handler(req, res) {
         return res.status(400).json({ status: "ERROR", error: "File CSV siswa kosong atau header tidak terbaca." });
       }
 
-      // Ambil daftar id_sekolah dari admin_users bila sudah diset
       const { data: adminRows } = await supabase.from("admin_users").select("sekolah, id_sekolah");
       const schoolIdMap = new Map();
       (adminRows || []).forEach((a) => {
@@ -191,7 +199,6 @@ export default async function handler(req, res) {
         }
       });
 
-      // Ambil semua siswa yang sudah ada untuk menghitung nomor urut berikutnya per (sekolah + kelas)
       const { data: existingSiswa } = await supabase
         .from("siswa")
         .select("id, student_id, nama, kelas, sekolah, username");
@@ -261,9 +268,7 @@ export default async function handler(req, res) {
           const idSekolahCode = deriveSchoolCode(sekolah, explicitIdSek);
           const urutStr = String(nextSeq).padStart(3, "0");
 
-          // Format Username: D + Tahun + idsekolah + Kelas + no urut (contoh: D202612016001)
           const autoUsername = `D${tahun}${idSekolahCode}${klsCode}${urutStr}`;
-          // Format Password: 6 angka + * (contoh: 482910*)
           const autoPassword = generateAutoPassword();
           const studentId = `SW-${randomCode(6)}`;
 
@@ -279,8 +284,7 @@ export default async function handler(req, res) {
             ruang: "Ruang 1",
             sekolah,
             username: autoUsername,
-            password: autoPassword,
-            is_online: false
+            password: autoPassword
           });
 
           if (insErr) {
@@ -300,7 +304,6 @@ export default async function handler(req, res) {
       });
     }
 
-    // Menu Kelola Siswa: Centang massal atur Gelombang, Sesi, dan Ruang
     if (action === "bulkUpdateKelolaSiswa") {
       if (!isPusat && !perms.canManageSiswa) {
         return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak kelola siswa." });
@@ -380,7 +383,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 3. MENU BARU: KELOMPOK TES
+    // 3. KELOMPOK TES
     if (action === "getKelompokTes") {
       let q = supabase.from("kelompok_tes").select("*").order("created_at", { ascending: false });
       if (!isPusat && adminSekolah) {
@@ -583,7 +586,9 @@ export default async function handler(req, res) {
             String(s.paket_soal || "PAKET_UTAMA") === String(j.paket_soal || "PAKET_UTAMA") &&
             s.status === "AKTIF"
         );
-        const dalamJam = isWithinTimeWindow(j.mulai_at, j.selesai_at, nowMs);
+        const startMs = parseDateMs(j.mulai_at);
+        const endMs = parseDateMs(j.selesai_at);
+        const dalamJam = !Number.isNaN(startMs) && !Number.isNaN(endMs) && nowMs >= startMs && nowMs <= endMs;
         const sedangBerjalan = Boolean(j.aktif_pusat) && dalamJam;
 
         const sesiTerkait = (sesiSekolah || []).filter((su) => Number(su.jadwal_id) === Number(j.id));
@@ -593,6 +598,8 @@ export default async function handler(req, res) {
 
         return {
           ...j,
+          mulaiMs: startMs,
+          selesaiMs: endMs,
           jumlahSoal: matchingSoal.length,
           totalSkor: matchingSoal.reduce((acc, item) => acc + Number(item.skor || 0), 0),
           dalamJam,
@@ -624,18 +631,21 @@ export default async function handler(req, res) {
       const gelombang = String(b.gelombang || "1").trim() || "1";
       const sesi = String(b.sesi || "1").trim() || "1";
       const durasi = Number(b.durasi || 60) || 60;
-      const mulaiAt = b.mulaiAt ? new Date(b.mulaiAt).toISOString() : null;
-      const selesaiAt = b.selesaiAt ? new Date(b.selesaiAt).toISOString() : null;
+      const startMs = parseDateMs(b.mulaiAt);
+      const endMs = parseDateMs(b.selesaiAt);
       const aktifPusat = Boolean(b.aktifPusat);
 
-      if (!judulSesi || !kelas || !mapel || !mulaiAt || !selesaiAt) {
+      if (!judulSesi || !kelas || !mapel || Number.isNaN(startMs) || Number.isNaN(endMs)) {
         return res.status(400).json({ status: "ERROR", error: "Judul sesi, kelas, mapel, jam mulai, dan jam selesai wajib diisi." });
       }
-      if (new Date(selesaiAt).getTime() <= new Date(mulaiAt).getTime()) {
+      if (endMs <= startMs) {
         return res.status(400).json({ status: "ERROR", error: "Jam selesai harus lebih besar dari jam mulai." });
       }
 
+      const mulaiAt = new Date(startMs).toISOString();
+      const selesaiAt = new Date(endMs).toISOString();
       const kodeJadwal = `JDW-${randomCode(6)}`;
+
       const { data: created, error } = await supabase
         .from("jadwal_ujian_pusat")
         .insert({
@@ -829,7 +839,7 @@ export default async function handler(req, res) {
 
       let q = supabase
         .from("siswa")
-        .select("student_id, nama, jenis_kelamin, kelas, sekolah, gelombang, sesi, ruang")
+        .select("*")
         .in("student_id", ids);
 
       if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
@@ -883,7 +893,7 @@ export default async function handler(req, res) {
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
 
       const mapped = (data || []).map((h) => ({
-        waktu: h.waktu_selesai ? new Date(h.waktu_selesai).toLocaleString("id-ID") : "-",
+        waktu: h.waktu_selesai ? new Date(h.waktu_selesai).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "-",
         sekolah: h.sekolah,
         nama: h.nama,
         kelas: h.kelas,
@@ -901,7 +911,7 @@ export default async function handler(req, res) {
       if (!isPusat) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
       const { data, error } = await supabase
         .from("admin_users")
-        .select("id, username, nama_admin, role, sekolah, id_sekolah, can_upload_soal, can_manage_siswa, can_reset_siswa, can_export_nilai")
+        .select("*")
         .order("id", { ascending: true });
 
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
