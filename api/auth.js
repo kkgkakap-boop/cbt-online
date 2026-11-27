@@ -24,14 +24,15 @@ function checkRateLimit(ip) {
 
 async function verifyAndUpgradePassword(rawPass, storedPass, tableName, idColumn, idValue) {
   if (!storedPass) return false;
-  const isBcrypt = /^\$2[aby]\$\d{2}\$/.test(storedPass);
+  const cleanStored = String(storedPass).trim();
+  const isBcrypt = /^\$2[aby]\$\d{2}\$/.test(cleanStored);
 
   if (isBcrypt) {
-    return bcrypt.compare(rawPass, storedPass);
+    return bcrypt.compare(rawPass, cleanStored);
   }
 
-  // Jika di database sempat diisi password teks polos (misal 'admin123'), cocokkan lalu hash otomatis
-  if (rawPass === storedPass && supabase) {
+  // Jika di database diisi teks polos (misal 'admin123'), cocokkan lalu hash otomatis
+  if (rawPass === cleanStored && supabase) {
     const newHash = await bcrypt.hash(rawPass, 10);
     await supabase.from(tableName).update({ password: newHash }).eq(idColumn, idValue);
     return true;
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
     if (action === 'login_siswa') {
       const { data: siswa, error } = await supabase
         .from('siswa')
-        .select('student_id, nama, kelas, sekolah, gelombang, sesi, username, password')
+        .select('*')
         .eq('username', cleanUser)
         .maybeSingle();
 
@@ -80,7 +81,8 @@ export default async function handler(req, res) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Salah!' });
       }
 
-      const validPass = await verifyAndUpgradePassword(rawPass, siswa.password, 'siswa', 'student_id', siswa.student_id);
+      const storedSiswaPass = siswa.password ?? siswa.password_hash ?? siswa.pass ?? '';
+      const validPass = await verifyAndUpgradePassword(rawPass, storedSiswaPass, 'siswa', 'student_id', siswa.student_id);
       if (!validPass) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Salah!' });
       }
@@ -146,12 +148,17 @@ export default async function handler(req, res) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Admin Salah!' });
       }
 
-      const validPass = await verifyAndUpgradePassword(rawPass, admin.password, 'admin_users', 'id', admin.id);
+      const storedAdminPass = admin.password ?? admin.password_hash ?? admin.pass ?? '';
+      const adminIdCol = admin.id !== undefined ? 'id' : 'username';
+      const adminIdVal = admin.id !== undefined ? admin.id : admin.username;
+
+      const validPass = await verifyAndUpgradePassword(rawPass, storedAdminPass, 'admin_users', adminIdCol, adminIdVal);
       if (!validPass) {
         return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Admin Salah!' });
       }
 
-      const isPusat = admin.role === 'PUSAT';
+      const normRole = String(admin.role || 'SEKOLAH').trim().toUpperCase();
+      const isPusat = normRole === 'PUSAT';
       const permissions = {
         canUploadSoal: isPusat ? true : Boolean(admin.can_upload_soal),
         canManageSiswa: isPusat ? true : Boolean(admin.can_manage_siswa),
@@ -161,10 +168,10 @@ export default async function handler(req, res) {
 
       const adminPayload = {
         typ: 'admin',
-        adminId: admin.id,
+        adminId: admin.id ?? admin.username,
         username: admin.username,
-        namaAdmin: admin.nama_admin,
-        role: admin.role,
+        namaAdmin: admin.nama_admin || admin.nama || admin.username,
+        role: isPusat ? 'PUSAT' : 'SEKOLAH',
         sekolah: admin.sekolah || null,
         permissions
       };
@@ -175,9 +182,9 @@ export default async function handler(req, res) {
         authToken,
         data: {
           username: admin.username,
-          namaAdmin: admin.nama_admin,
-          role: admin.role,
-          sekolah: admin.sekolah || null,
+          namaAdmin: adminPayload.namaAdmin,
+          role: adminPayload.role,
+          sekolah: adminPayload.sekolah,
           permissions
         }
       });
