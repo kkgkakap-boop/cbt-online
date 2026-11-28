@@ -203,12 +203,47 @@ export default async function handler(req, res) {
   const { isPusat, sekolah: adminSekolah, username: adminUser, perms } = scope;
   const action = req.query.action || (req.body && req.body.action) || "";
 
-  const skipSyncActions = new Set(["getAllSiswa", "getKelompokTes", "getDaftarSoal", "getRekapHasil", "getAdminUsers"]);
+  const skipSyncActions = new Set(["getAllSiswa", "getKelompokTes", "getDaftarSoal", "getMapelBankSoal", "getRekapHasil", "getAdminUsers"]);
   if (!skipSyncActions.has(action)) {
     await syncExpiredSchedules();
   }
 
   try {
+    if (action === "getMapelBankSoal") {
+      if (!isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
+      }
+      const kelasParam = String(req.query.kelas || "").trim();
+
+      const { data: allSoal, error } = await supabase
+        .from("bank_soal")
+        .select("kelas, mapel, status")
+        .eq("status", "AKTIF");
+
+      if (error) {
+        return res.status(500).json({ status: "ERROR", error: error.message });
+      }
+
+      const rows = Array.isArray(allSoal) ? allSoal : [];
+      const byKelas = kelasParam
+        ? rows.filter((r) => String(r.kelas || "").trim() === kelasParam)
+        : rows;
+
+      const mapelKelas = [...new Set(byKelas.map((r) => String(r.mapel || "").trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "id"));
+
+      const mapelSemua = [...new Set(rows.map((r) => String(r.mapel || "").trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "id"));
+
+      return res.status(200).json({
+        status: "SUCCESS",
+        kelas: kelasParam,
+        mapel: mapelKelas.length > 0 ? mapelKelas : mapelSemua,
+        mapelByKelas: mapelKelas,
+        mapelAll: mapelSemua
+      });
+    }
+
     if (action === "getActiveMapel") {
       const kelasSiswa = String(req.query.kelas || "").trim().toLowerCase();
       const sekolahSiswa = String(req.query.sekolah || "").trim().toLowerCase();
@@ -928,7 +963,104 @@ export default async function handler(req, res) {
       const { error } = await supabase.from("bank_soal").insert(records);
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
 
-      return res.status(200).json({ status: "SUCCESS", jumlah: records.length });
+      const insertedMapel = [...new Set(records.map((r) => r.mapel).filter(Boolean))];
+      return res.status(200).json({ status: "SUCCESS", jumlah: records.length, mapel: insertedMapel });
+    }
+
+    if (action === "simpanJadwalPusat") {
+      if (!isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Hanya Admin Pusat yang dapat membuat/mengatur jadwal ujian." });
+      }
+
+      const b = req.body || {};
+      const kodeJadwal = String(b.kodeJadwal || b.kode_jadwal || "").trim() || `TKA-${randomCode(5)}`;
+      const jenisUjian = String(b.jenisUjian || b.jenis_ujian || "TKA").trim() || "TKA";
+      const kelas = String(b.kelas || "").trim();
+      const mapel = String(b.mapel || "").trim();
+      const paketSoal = String(b.paketSoal || b.paket_soal || "PAKET_UTAMA").trim() || "PAKET_UTAMA";
+      const gelombang = String(b.gelombang || "1").trim() || "1";
+      const sesi = String(b.sesi || "1").trim() || "1";
+      const durasi = Number(b.durasi || 60) || 60;
+      const aktifPusat = parseBoolean(b.aktifPusat ?? b.aktif_pusat, true);
+
+      const mulaiMs = parseDateMs(b.mulaiAt || b.mulai_at);
+      const selesaiMs = parseDateMs(b.selesaiAt || b.selesai_at);
+
+      if (!mapel) {
+        return res.status(400).json({ status: "ERROR", error: "Mata pelajaran wajib dipilih." });
+      }
+      if (Number.isNaN(mulaiMs) || Number.isNaN(selesaiMs) || selesaiMs <= mulaiMs) {
+        return res.status(400).json({ status: "ERROR", error: "Waktu mulai dan waktu selesai ujian tidak valid." });
+      }
+
+      const mulaiIso = new Date(mulaiMs).toISOString();
+      const selesaiIso = new Date(selesaiMs).toISOString();
+
+      const { data: created, error } = await supabase
+        .from("jadwal_ujian_pusat")
+        .insert({
+          kode_jadwal: kodeJadwal,
+          jenis_ujian: jenisUjian,
+          kelas: kelas || "6",
+          mapel,
+          paket_soal: paketSoal,
+          gelombang,
+          sesi,
+          durasi,
+          mulai_at: mulaiIso,
+          selesai_at: selesaiIso,
+          aktif_pusat: aktifPusat
+        })
+        .select()
+        .single();
+
+      if (error) {
+        return res.status(500).json({ status: "ERROR", error: error.message });
+      }
+
+      return res.status(200).json({ status: "SUCCESS", data: created });
+    }
+
+    if (action === "toggleJadwalPusat") {
+      if (!isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Hanya Admin Pusat yang dapat mengubah status jadwal." });
+      }
+      const { id, aktifPusat } = req.body || {};
+      if (!id) return res.status(400).json({ status: "ERROR", error: "ID jadwal wajib diisi." });
+
+      const nextActive = parseBoolean(aktifPusat, false);
+      const { error } = await supabase
+        .from("jadwal_ujian_pusat")
+        .update({ aktif_pusat: nextActive })
+        .eq("id", id);
+
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+
+      if (!nextActive) {
+        await supabase.from("sesi_ujian").update({ status: "NONAKTIF" }).eq("jadwal_id", id);
+      }
+
+      return res.status(200).json({ status: "SUCCESS", aktifPusat: nextActive });
+    }
+
+    if (action === "hapusJadwalPusat") {
+      if (!isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Hanya Admin Pusat yang dapat menghapus jadwal." });
+      }
+      const { id } = req.body || {};
+      if (!id) return res.status(400).json({ status: "ERROR", error: "ID jadwal wajib diisi." });
+
+      const { data: sesiRows } = await supabase.from("sesi_ujian").select("token").eq("jadwal_id", id);
+      const tokens = (sesiRows || []).map((s) => s.token).filter(Boolean);
+      if (tokens.length > 0) {
+        await supabase.from("sesi_ujian_peserta").delete().in("token", tokens);
+        await supabase.from("sesi_ujian").delete().eq("jadwal_id", id);
+      }
+
+      const { error } = await supabase.from("jadwal_ujian_pusat").delete().eq("id", id);
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+
+      return res.status(200).json({ status: "SUCCESS" });
     }
 
     if (action === "getJadwalPusat") {
