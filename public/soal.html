@@ -257,6 +257,52 @@ let sisaDetik = 0;
 let timerInterval = null;
 let sedangSubmit = false;
 
+function getTimerStorageKey() {
+  const userKey = examSession?.studentId || examSession?.username || dataSiswa?.username || "siswa";
+  return `sisa_detik_${userKey}_${examSession?.mapel || "mapel"}`;
+}
+
+function getJawabanStorageKey() {
+  const userKey = examSession?.studentId || examSession?.username || dataSiswa?.username || "siswa";
+  return `jwb_${userKey}_${examSession?.mapel || "mapel"}`;
+}
+
+function readPersistedDetik() {
+  const key = getTimerStorageKey();
+  const fromLocal = localStorage.getItem(key);
+  const fromSession = sessionStorage.getItem(key);
+  const raw = fromLocal !== null ? fromLocal : fromSession;
+  if (raw !== null && !Number.isNaN(Number(raw)) && Number(raw) > 0) {
+    return Number(raw);
+  }
+  return null;
+}
+
+function writePersistedDetik(detikVal) {
+  const key = getTimerStorageKey();
+  const safe = String(Math.max(0, Number(detikVal) || 0));
+  localStorage.setItem(key, safe);
+  sessionStorage.setItem(key, safe);
+}
+
+function clearPersistedExamKeys() {
+  const tKey = getTimerStorageKey();
+  const jKey = getJawabanStorageKey();
+  localStorage.removeItem(tKey);
+  sessionStorage.removeItem(tKey);
+  localStorage.removeItem(jKey);
+  sessionStorage.removeItem(jKey);
+  sessionStorage.removeItem("exam_session");
+}
+
+function logoutKeHalamanLogin() {
+  clearPersistedExamKeys();
+  sessionStorage.removeItem("user_siswa");
+  sessionStorage.removeItem("student_token");
+  localStorage.removeItem("user_siswa");
+  window.location.href = "/";
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -303,25 +349,21 @@ function bukaInfoSoal() {
 
 function mulaiTimer() {
   const durasiMenit = Number(examSession?.durasi || 60);
-  const storageKeyTimer = `sisa_detik_${examSession?.token || "default"}_${examSession?.mapel || "mapel"}`;
-  const savedDetik = sessionStorage.getItem(storageKeyTimer);
+  const savedDetik = readPersistedDetik();
 
-  if (savedDetik !== null && !Number.isNaN(Number(savedDetik)) && Number(savedDetik) > 0) {
-    sisaDetik = Number(savedDetik);
-  } else if (examSession?.selesaiAt) {
-    const selisihDetik = Math.floor((new Date(examSession.selesaiAt).getTime() - Date.now()) / 1000);
-    const maxDurasiDetik = durasiMenit * 60;
-    sisaDetik = selisihDetik > 0 ? Math.min(selisihDetik, maxDurasiDetik) : maxDurasiDetik;
+  if (savedDetik !== null) {
+    sisaDetik = savedDetik;
   } else {
     sisaDetik = durasiMenit * 60;
+    writePersistedDetik(sisaDetik);
   }
 
   $("#sisaWaktuDisplay").text(formatWaktu(sisaDetik));
   if (timerInterval) clearInterval(timerInterval);
 
   timerInterval = setInterval(() => {
-    sisaDetik -= 1;
-    sessionStorage.setItem(storageKeyTimer, String(Math.max(0, sisaDetik)));
+    sisaDetik = Math.max(0, sisaDetik - 1);
+    writePersistedDetik(sisaDetik);
     $("#sisaWaktuDisplay").text(formatWaktu(sisaDetik));
 
     if (sisaDetik <= 0) {
@@ -360,7 +402,8 @@ function muatSoalUjian() {
       skor: Number(item.skor || 1) || 1
     }));
 
-    const savedJwb = JSON.parse(sessionStorage.getItem(`jwb_${examSession.token}_${examSession.mapel}`) || "{}");
+    const jKey = getJawabanStorageKey();
+    const savedJwb = JSON.parse(localStorage.getItem(jKey) || sessionStorage.getItem(jKey) || "{}");
     jawabanMap = savedJwb && typeof savedJwb === "object" ? savedJwb : {};
 
     if (SOAL_LIST.length === 0) {
@@ -375,13 +418,16 @@ function muatSoalUjian() {
     renderSoalAktif();
   })
   .catch(() => {
-    $("#isisoal").html('<div class="alert alert-danger m-3 mb-0">Gagal memuat soal dari server.</div>');
+    $("#isisoal").html('<div class="alert alert-danger m-3 mb-0">Gagal memuat soal dari server. Sisa waktu tersimpan, silakan muat ulang.</div>');
   });
 }
 
 function simpanJawabanLokal() {
   if (!examSession) return;
-  sessionStorage.setItem(`jwb_${examSession.token}_${examSession.mapel}`, JSON.stringify(jawabanMap));
+  const jKey = getJawabanStorageKey();
+  const serialized = JSON.stringify(jawabanMap);
+  localStorage.setItem(jKey, serialized);
+  sessionStorage.setItem(jKey, serialized);
   renderNavigasiSoal();
 }
 
@@ -551,16 +597,41 @@ function konfirmasiSelesaiUjian(otomatis) {
         soalIds: SOAL_LIST.map(s => s.id)
       })
     })
-    .then(r => r.json())
-    .then(res => {
-      sessionStorage.removeItem("exam_session");
-      Swal.fire("Selesai", "Jawaban ujian berhasil dikirim.", "success").then(() => {
-        window.location.href = "/konfirmasi.html";
+    .then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.status === "ERROR") {
+        throw new Error(data.error || `Gagal menyimpan hasil (HTTP ${r.status})`);
+      }
+      return data;
+    })
+    .then((res) => {
+      clearPersistedExamKeys();
+      const pgVal = res.pg ?? res.data?.pg ?? 0;
+      const uraianVal = res.uraian ?? res.data?.uraian ?? 0;
+      const totalVal = res.total ?? res.data?.total ?? (Number(pgVal) + Number(uraianVal));
+
+      Swal.fire({
+        title: "Ujian Selesai",
+        icon: "success",
+        allowOutsideClick: false,
+        confirmButtonText: "Keluar ke Halaman Login",
+        html: `
+          <div class="text-left small mt-2">
+            <div><b>Mata Pelajaran:</b> ${escapeHtml(examSession.mapel || "-")}</div>
+            <hr class="my-2">
+            <div class="d-flex justify-content-between"><span>Skor Pilihan Ganda:</span><b>${escapeHtml(pgVal)}</b></div>
+            <div class="d-flex justify-content-between"><span>Skor Uraian:</span><b>${escapeHtml(uraianVal)}</b></div>
+            <div class="d-flex justify-content-between mt-1" style="font-size:15px;"><span><b>Total Skor:</b></span><b class="text-primary">${escapeHtml(totalVal)}</b></div>
+          </div>
+        `
+      }).then(() => {
+        logoutKeHalamanLogin();
       });
     })
-    .catch(() => {
+    .catch((err) => {
       sedangSubmit = false;
-      Swal.fire("Error", "Gagal mengirim jawaban. Silakan coba lagi.", "error");
+      mulaiTimer();
+      Swal.fire("Error", err.message || "Gagal mengirim jawaban. Sisa waktu tetap tersimpan, silakan coba lagi.", "error");
     });
   };
 
@@ -582,8 +653,8 @@ function konfirmasiSelesaiUjian(otomatis) {
 
 $(document).ready(function() {
   if (!examSession || !examSession.mapel) {
-    alert("Sesi ujian tidak ditemukan. Silakan konfirmasi data dan token terlebih dahulu.");
-    window.location.href = "/konfirmasi.html";
+    alert("Sesi ujian tidak ditemukan. Silakan masuk kembali.");
+    window.location.href = "/";
     return;
   }
 
@@ -598,6 +669,3 @@ $(document).ready(function() {
 </script>
 </body>
 </html>
-```[cite: 15]
-
-<FollowUp label="Apakah ada bagian di soal.html yang ingin disesuaikan lagi?" query="Apakah ada bagian di soal.html—seperti lebar kolom kiri/kanan, dukungan tag HTML/gambar pada soal, atau tampilan tombol—yang ingin disesuaikan lagi?"/>

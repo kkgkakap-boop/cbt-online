@@ -1243,24 +1243,18 @@
     const flt = ($("#kt-filter").val() || "").toLowerCase();
     const sek = isAdminPusat() ? ($("#kt-sekolah").val() || "").trim() : (adminSession.sekolah || "");
 
-    if (!kls) {
-      $("#listPesertaKelompokTes").html('<div class="text-muted small text-center py-3">Pilih kelas terlebih dahulu untuk menampilkan daftar siswa.</div>');
-      updateCountKelompokTes();
-      return;
-    }
-
     const list = ALL_SISWA.filter(s => {
       if (sek && s.sekolah !== sek) return false;
-      if (String(s.kelas) !== kls) return false;
+      if (kls && String(s.kelas) !== kls) return false;
       if (flt) {
-        const hay = `${s.nama} ${s.username} gel ${s.gelombang} sesi ${s.sesi} ${s.ruang} ${s.rombel}`.toLowerCase();
+        const hay = `${s.nama} ${s.username} kelas ${s.kelas} gel ${s.gelombang} sesi ${s.sesi} ${s.ruang} ${s.rombel}`.toLowerCase();
         if (!hay.includes(flt)) return false;
       }
       return true;
     });
 
     if (list.length === 0) {
-      $("#listPesertaKelompokTes").html('<div class="text-muted small text-center py-3">Tidak ada siswa yang cocok.</div>');
+      $("#listPesertaKelompokTes").html('<div class="text-muted small text-center py-3">Tidak ada data siswa yang cocok.</div>');
       updateCountKelompokTes();
       return;
     }
@@ -1273,7 +1267,7 @@
         <div class="custom-control custom-checkbox py-1 border-bottom">
           <input type="checkbox" class="custom-control-input chk-kt-siswa" id="kt_s_${escapeHtml(s.studentId)}" value="${escapeHtml(s.studentId)}" ${checkedAttr} onchange="updateCountKelompokTes()">
           <label class="custom-control-label small d-flex justify-content-between pr-1" for="kt_s_${escapeHtml(s.studentId)}">
-            <span><b>${escapeHtml(s.nama)}</b> <small class="text-muted">(${escapeHtml(s.username)})</small></span>
+            <span><b>${escapeHtml(s.nama)}</b> <small class="text-muted">(Kelas ${escapeHtml(s.kelas)} • ${escapeHtml(s.username)})</small></span>
             <small class="text-muted">Gel ${escapeHtml(s.gelombang || 1)} / Sesi ${escapeHtml(s.sesi || 1)} / ${escapeHtml(normalizeRuang(s.ruang))}</small>
           </label>
         </div>`;
