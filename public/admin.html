@@ -40,7 +40,6 @@
   .badge-soft-success { background: #dcfce7; color: #15803d; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
   .badge-soft-danger { background: #fee2e2; color: #b91c1c; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
 
-  /* Kartu Peserta Cetak */
   .kartu-peserta {
     border: 1.5px solid #1e3a8a; border-radius: 8px; background: #fff;
     padding: 12px 14px; height: 100%; page-break-inside: avoid;
@@ -79,7 +78,7 @@
     <a href="#" class="nav-link" data-tab="kelola-siswa" onclick="switchTab('kelola-siswa', this)"><i class="fa fa-user-cog"></i> Kelola Sesi / Ruang</a>
     <a href="#" class="nav-link" data-tab="kelompok-tes" onclick="switchTab('kelompok-tes', this)"><i class="fa fa-layer-group"></i> Kelompok Tes</a>
     <a href="#" class="nav-link" data-tab="status-tes" onclick="switchTab('status-tes', this)"><i class="fa fa-key"></i> Status Tes &amp; Token</a>
-    <a href="#" class="nav-link" data-tab="bank-soal" onclick="switchTab('bank-soal', this)"><i class="fa fa-book"></i> Bank Soal</a>
+    <a href="#" class="nav-link menu-pusat-only" data-tab="bank-soal" onclick="switchTab('bank-soal', this)"><i class="fa fa-book"></i> Bank Soal</a>
     <a href="#" class="nav-link" data-tab="siswa-aktif" onclick="switchTab('siswa-aktif', this)"><i class="fa fa-user-clock"></i> Status Peserta Aktif</a>
     <a href="#" class="nav-link" data-tab="hasil-ujian" onclick="switchTab('hasil-ujian', this)"><i class="fa fa-poll"></i> Hasil Ujian</a>
     <a href="#" class="nav-link menu-pusat-only" data-tab="akun-admin" onclick="switchTab('akun-admin', this)"><i class="fa fa-user-shield"></i> Akun Admin Sekolah</a>
@@ -121,7 +120,7 @@
           <h3 class="mt-1 mb-0 font-weight-bold text-info" id="statUjianAktif">0</h3>
         </div>
       </div>
-      <div class="col-sm-6 col-lg-3 mb-3">
+      <div class="col-sm-6 col-lg-3 mb-3 menu-pusat-only">
         <div class="card stat-card p-3">
           <div class="text-muted small">Total Butir Soal</div>
           <h3 class="mt-1 mb-0 font-weight-bold text-warning" id="statTotalSoal">0</h3>
@@ -130,7 +129,7 @@
     </div>
   </div>
 
-  <!-- 2. DAFTAR PESERTA (KOLOM SESI PERMINTAAN) -->
+  <!-- 2. DAFTAR PESERTA (TANPA KOLOM PASSWORD) -->
   <div id="tab-data-siswa" class="admin-section" style="display:none;">
     <div class="card shadow-sm mb-3">
       <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
@@ -154,7 +153,6 @@
             <thead class="thead-light">
               <tr>
                 <th>No</th>
-                <th>Password</th>
                 <th>Nama Peserta</th>
                 <th>L/P</th>
                 <th>Tgl Lahir</th>
@@ -173,7 +171,7 @@
     </div>
   </div>
 
-  <!-- 3. CETAK KARTU PESERTA -->
+  <!-- 3. CETAK KARTU PESERTA (LENGKAP TGL LAHIR, SEKOLAH & PASSWORD 6 ANGKA + *) -->
   <div id="tab-cetak-kartu" class="admin-section" style="display:none;">
     <div class="card shadow-sm mb-3 no-print">
       <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
@@ -249,13 +247,13 @@
     </div>
   </div>
 
-  <!-- 5. KELOMPOK TES (ALA GAMBAR REFERENSI) -->
+  <!-- 5. KELOMPOK TES (GELOMBANG + KELOMPOK 1-4 SAMA UNTUK PUSAT & SEKOLAH) -->
   <div id="tab-kelompok-tes" class="admin-section" style="display:none;">
     <div class="card shadow-sm mb-3">
       <div class="card-body">
         <h6 class="font-weight-bold text-dark mb-3">Filter Kelompok Tes</h6>
         <div class="row align-items-end">
-          <div class="col-md-3 mb-2">
+          <div class="col-md-2 mb-2">
             <label class="small font-weight-bold">Status</label>
             <select class="form-control form-control-sm" id="kt-status-filter">
               <option value="NON_AKTIF">Non Aktif</option>
@@ -263,12 +261,21 @@
               <option value="SEMUA">Semua</option>
             </select>
           </div>
-          <div class="col-md-4 mb-2">
-            <label class="small font-weight-bold">Kode Tes (Jadwal / Mapel)</label>
+          <div class="col-md-3 mb-2">
+            <label class="small font-weight-bold">Kode Tes</label>
             <select class="form-control form-control-sm" id="kt-kode-tes"></select>
           </div>
+          <div class="col-md-2 mb-2">
+            <label class="small font-weight-bold">Gelombang</label>
+            <select class="form-control form-control-sm" id="kt-gelombang-select">
+              <option value="1">Gelombang 1</option>
+              <option value="2">Gelombang 2</option>
+              <option value="3">Gelombang 3</option>
+              <option value="4">Gelombang 4</option>
+            </select>
+          </div>
           <div class="col-md-3 mb-2">
-            <label class="small font-weight-bold">Kelompok</label>
+            <label class="small font-weight-bold">Kelompok (Sesi 1 - 4)</label>
             <select class="form-control form-control-sm" id="kt-kelompok-select">
               <option value="1">1</option>
               <option value="2">2</option>
@@ -307,6 +314,7 @@
                 <th>Kode Test</th>
                 <th>Username</th>
                 <th>Nama Peserta</th>
+                <th>Gelombang</th>
                 <th>Kelompok</th>
               </tr>
             </thead>
@@ -317,12 +325,41 @@
     </div>
   </div>
 
-  <!-- 6. STATUS TES & TOKEN (ALA GAMBAR REFERENSI) -->
+  <!-- 6. STATUS TES & TOKEN -->
   <div id="tab-status-tes" class="admin-section" style="display:none;">
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="row align-items-end">
+          <div class="col-md-3 mb-2">
+            <label class="small font-weight-bold">Gelombang</label>
+            <select class="form-control form-control-sm" id="tok-gelombang-select">
+              <option value="1">Gelombang 1</option>
+              <option value="2">Gelombang 2</option>
+              <option value="3">Gelombang 3</option>
+              <option value="4">Gelombang 4</option>
+            </select>
+          </div>
+          <div class="col-md-3 mb-2">
+            <label class="small font-weight-bold">Pilih Kelompok Tes (1 - 4)</label>
+            <select class="form-control form-control-sm" id="tok-kelompok-select">
+              <option value="1">Kelompok 1</option>
+              <option value="2">Kelompok 2</option>
+              <option value="3">Kelompok 3</option>
+              <option value="4">Kelompok 4</option>
+            </select>
+          </div>
+          <div class="col-md-6 mb-2 text-md-right">
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadStatusTes().then(() => renderStatusTesTable())">
+              <i class="fa fa-sync"></i> Refresh Status Tes
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="card shadow-sm">
-      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <div class="card-header bg-white">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-key mr-1"></i> List Status Tes &amp; Token</h6>
-        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadStatusTes()"><i class="fa fa-sync"></i> Refresh</button>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -344,8 +381,8 @@
     </div>
   </div>
 
-  <!-- 7. BANK SOAL -->
-  <div id="tab-bank-soal" class="admin-section" style="display:none;">
+  <!-- 7. BANK SOAL (KHUSUS ADMIN PUSAT) -->
+  <div id="tab-bank-soal" class="admin-section menu-pusat-only" style="display:none;">
     <div class="card shadow-sm">
       <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-book mr-1"></i> Bank Soal</h6>
@@ -542,7 +579,7 @@ let JADWAL_LIST = [];
 let SESI_AKTIF_LIST = [];
 let BANK_SOAL_LIST = [];
 let HASIL_UJIAN_LIST = [];
-let ASSIGNED_MAP = {}; // key: `${kodeTes}|${kelompok}` -> Set of studentId
+let ASSIGNED_MAP = {}; // key: `${kodeTes}|${gelombang}|${kelompok}` -> Set of studentId
 
 function isAdminPusat() {
   return String(adminSession?.role || "").toUpperCase() === "PUSAT";
@@ -559,6 +596,26 @@ function escapeHtml(str) {
 function normalizeRuang(r) {
   const s = String(r || "").trim();
   return s || "Ruang 1";
+}
+
+// Format password kartu peserta: selalu 6 angka + '*' (meskipun tersimpan bcrypt $2a$10$...)
+function formatKartuPassword(rawPass, seedStr = "") {
+  const s = String(rawPass || "").trim();
+  const sixDigitsMatch = s.match(/^(\d{6})\*$/);
+  if (sixDigitsMatch) {
+    return `${sixDigitsMatch[1]}*`;
+  }
+  const onlyDigits = s.replace(/\D/g, "");
+  if (onlyDigits.length >= 6) {
+    return `${onlyDigits.slice(0, 6)}*`;
+  }
+  let hash = 0;
+  const source = `${s}|${seedStr}`;
+  for (let i = 0; i < source.length; i++) {
+    hash = (hash * 31 + source.charCodeAt(i)) % 900000;
+  }
+  const six = String(100000 + Math.abs(hash)).slice(0, 6);
+  return `${six}*`;
 }
 
 function apiUrl(action) {
@@ -635,7 +692,7 @@ function downloadTemplateSoalCSV() {
 }
 
 function salinAkunSiswa(username, password) {
-  const teks = `Username: ${username}\nPassword: ${password}`;
+  const teks = `Username: ${username}\nPassword: ${formatKartuPassword(password, username)}`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(teks).then(() => {
       Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Akun siswa disalin", showConfirmButton: false, timer: 1400 });
@@ -644,7 +701,7 @@ function salinAkunSiswa(username, password) {
 }
 
 function switchTab(tabId, el) {
-  if (tabId === "akun-admin" && !isAdminPusat()) return;
+  if ((tabId === "akun-admin" || tabId === "bank-soal") && !isAdminPusat()) return;
   $(".admin-section").hide();
   $(`#tab-${tabId}`).show();
   $(".sidebar .nav-link").removeClass("active");
@@ -716,14 +773,13 @@ function loadAllSiswa() {
 
 function renderDataSiswaTable() {
   if (ALL_SISWA.length === 0) {
-    $("#tbodyDataSiswa").html('<tr><td colspan="11" class="text-center text-muted py-3">Belum ada data siswa.</td></tr>');
+    $("#tbodyDataSiswa").html('<tr><td colspan="10" class="text-center text-muted py-3">Belum ada data siswa.</td></tr>');
     return;
   }
 
   const html = ALL_SISWA.map((s, idx) => `
     <tr>
       <td>${idx + 1}</td>
-      <td><code>${escapeHtml(s.password)}</code></td>
       <td><b>${escapeHtml(s.nama)}</b><br><small class="text-muted">${escapeHtml(s.username)}</small></td>
       <td>${escapeHtml(s.jenisKelamin || "-")}</td>
       <td>${escapeHtml(s.tglLahir || "-")}</td>
@@ -751,7 +807,7 @@ function renderKartuPeserta() {
     if (sesi && String(s.sesi) !== sesi) return false;
     if (ruang && normalizeRuang(s.ruang) !== ruang) return false;
     if (cari) {
-      const hay = `${s.nama} ${s.username} ${s.kelas}`.toLowerCase();
+      const hay = `${s.nama} ${s.username} ${s.kelas} ${s.sekolah}`.toLowerCase();
       if (!hay.includes(cari)) return false;
     }
     return true;
@@ -762,24 +818,30 @@ function renderKartuPeserta() {
     return;
   }
 
-  const html = filtered.map(s => `
-    <div class="col-md-6 mb-3 kartu-col">
-      <div class="kartu-peserta">
-        <div class="kartu-header">
-          <div>
-            <div style="font-size:12px;font-weight:700;color:#1e3a8a;">KARTU PESERTA UJIAN</div>
-            <div style="font-size:10.5px;color:#475569;">${escapeHtml(s.sekolah || adminSession.sekolah || "SEKOLAH")}</div>
+  const html = filtered.map(s => {
+    const passKartu = formatKartuPassword(s.password, s.username || s.studentId);
+    const sekolahNama = s.sekolah || adminSession.sekolah || "-";
+    return `
+      <div class="col-md-6 mb-3 kartu-col">
+        <div class="kartu-peserta">
+          <div class="kartu-header">
+            <div>
+              <div style="font-size:12px;font-weight:700;color:#1e3a8a;">KARTU PESERTA UJIAN</div>
+              <div style="font-size:10.5px;color:#334155;font-weight:600;">${escapeHtml(sekolahNama)}</div>
+            </div>
+            <span class="badge badge-primary">Kelas ${escapeHtml(s.kelas)}</span>
           </div>
-          <span class="badge badge-primary">Kelas ${escapeHtml(s.kelas)}</span>
+          <table class="table table-sm table-borderless mb-0" style="font-size:12px;">
+            <tr><td style="width:110px;" class="text-muted py-0">Nama Peserta</td><td class="py-0"><b>${escapeHtml(s.nama)}</b></td></tr>
+            <tr><td class="text-muted py-0">Tanggal Lahir</td><td class="py-0">${escapeHtml(s.tglLahir || "-")}</td></tr>
+            <tr><td class="text-muted py-0">Sekolah</td><td class="py-0">${escapeHtml(sekolahNama)}</td></tr>
+            <tr><td class="text-muted py-0">Username</td><td class="py-0"><b>${escapeHtml(s.username)}</b></td></tr>
+            <tr><td class="text-muted py-0">Password</td><td class="py-0"><code>${escapeHtml(passKartu)}</code></td></tr>
+            <tr><td class="text-muted py-0">Gel / Sesi / Ruang</td><td class="py-0">Gel ${escapeHtml(s.gelombang || 1)} / Sesi ${escapeHtml(s.sesi || 1)} / ${escapeHtml(normalizeRuang(s.ruang))}</td></tr>
+          </table>
         </div>
-        <table class="table table-sm table-borderless mb-0" style="font-size:12px;">
-          <tr><td style="width:105px;" class="text-muted py-0">Nama Peserta</td><td class="py-0"><b>${escapeHtml(s.nama)}</b></td></tr>
-          <tr><td class="text-muted py-0">Username</td><td class="py-0"><b>${escapeHtml(s.username)}</b></td></tr>
-          <tr><td class="text-muted py-0">Password</td><td class="py-0"><code>${escapeHtml(s.password)}</code></td></tr>
-          <tr><td class="text-muted py-0">Gel / Sesi / Ruang</td><td class="py-0">Gel ${escapeHtml(s.gelombang || 1)} / Sesi ${escapeHtml(s.sesi || 1)} / ${escapeHtml(normalizeRuang(s.ruang))}</td></tr>
-        </table>
-      </div>
-    </div>`).join("");
+      </div>`;
+  }).join("");
 
   $("#gridKartuPeserta").html(html);
 }
@@ -970,7 +1032,7 @@ function handleImportSoalCSV(input) {
   reader.readAsText(file);
 }
 
-/* KELOMPOK TES & STATUS TES (ALA REFERENSI) */
+/* KELOMPOK TES & STATUS TES */
 function loadJadwalPusat() {
   return fetch(apiUrl("getJadwalPusat"))
     .then(r => r.json())
@@ -986,7 +1048,11 @@ function loadKelompokTes() {
       KELOMPOK_LIST = Array.isArray(rows) ? rows : [];
       ASSIGNED_MAP = {};
       KELOMPOK_LIST.forEach(g => {
-        const key = `${String(g.keterangan || "").trim()}|${String(g.kelas || "1").trim()}`;
+        const parts = String(g.keterangan || "").split("::");
+        const kode = (parts[0] || "").trim();
+        const gel = (parts[1] || "1").trim();
+        const klp = String(g.kelas || "1").trim();
+        const key = `${kode}|${gel}|${klp}`;
         if (!ASSIGNED_MAP[key]) ASSIGNED_MAP[key] = new Set();
         (g.studentIds || []).forEach(id => ASSIGNED_MAP[key].add(String(id)));
       });
@@ -1009,12 +1075,6 @@ function populateKelompokTesFilters() {
   $("#kt-kode-tes").html(options.length ? options.join("") : '<option value="JADWAL_AKTIF">JADWAL_AKTIF</option>');
 }
 
-function getCurrentKTKey() {
-  const kode = ($("#kt-kode-tes").val() || "JADWAL_AKTIF").trim();
-  const klp = ($("#kt-kelompok-select").val() || "1").trim();
-  return `${kode}|${klp}`;
-}
-
 function applyFilterKelompokTes() {
   renderTabelKelompokTes();
 }
@@ -1022,13 +1082,14 @@ function applyFilterKelompokTes() {
 function renderTabelKelompokTes() {
   const statusFilter = $("#kt-status-filter").val() || "NON_AKTIF";
   const kodeTes = ($("#kt-kode-tes").val() || "JADWAL_AKTIF").trim();
+  const gelNo = ($("#kt-gelombang-select").val() || "1").trim();
   const klpNo = ($("#kt-kelompok-select").val() || "1").trim();
   const search = ($("#kt-search-peserta").val() || "").trim().toLowerCase();
 
   const selectedOpt = $("#kt-kode-tes option:selected");
   const targetKelas = String(selectedOpt.data("kelas") || "").trim();
 
-  const assignedSet = ASSIGNED_MAP[`${kodeTes}|${klpNo}`] || new Set();
+  const assignedSet = ASSIGNED_MAP[`${kodeTes}|${gelNo}|${klpNo}`] || new Set();
 
   const rows = ALL_SISWA.filter(s => {
     if (targetKelas && String(s.kelas).trim() !== targetKelas) return false;
@@ -1043,7 +1104,7 @@ function renderTabelKelompokTes() {
   });
 
   if (rows.length === 0) {
-    $("#tbodyKelompokTes").html('<tr><td colspan="6" class="text-center text-muted py-3">Tidak ada data peserta yang cocok.</td></tr>');
+    $("#tbodyKelompokTes").html('<tr><td colspan="7" class="text-center text-muted py-3">Tidak ada data peserta yang cocok.</td></tr>');
     return;
   }
 
@@ -1060,6 +1121,7 @@ function renderTabelKelompokTes() {
         <td>${escapeHtml(kodeTes)}</td>
         <td>${escapeHtml(s.username)}</td>
         <td>${escapeHtml(s.nama)}</td>
+        <td>Gel ${escapeHtml(gelNo)}</td>
         <td>${escapeHtml(klpNo)}</td>
       </tr>`;
   }).join(""));
@@ -1073,8 +1135,9 @@ function assignKelompokPeserta(isAssign) {
   }
 
   const kodeTes = ($("#kt-kode-tes").val() || "JADWAL_AKTIF").trim();
+  const gelNo = ($("#kt-gelombang-select").val() || "1").trim();
   const klpNo = ($("#kt-kelompok-select").val() || "1").trim();
-  const key = `${kodeTes}|${klpNo}`;
+  const key = `${kodeTes}|${gelNo}|${klpNo}`;
   if (!ASSIGNED_MAP[key]) ASSIGNED_MAP[key] = new Set();
 
   checkedIds.forEach(id => {
@@ -1083,7 +1146,7 @@ function assignKelompokPeserta(isAssign) {
   });
 
   const finalIds = [...ASSIGNED_MAP[key]];
-  const namaKelompok = `Kelompok ${klpNo} (${kodeTes})`;
+  const namaKelompok = `Gel ${gelNo} - Kelompok ${klpNo} (${kodeTes})`;
 
   fetch(apiUrl("simpanKelompokTes"), {
     method: "POST",
@@ -1091,7 +1154,7 @@ function assignKelompokPeserta(isAssign) {
     body: JSON.stringify({
       namaKelompok,
       kelas: klpNo,
-      keterangan: kodeTes,
+      keterangan: `${kodeTes}::${gelNo}`,
       studentIds: finalIds.length > 0 ? finalIds : [checkedIds[0]]
     })
   })
@@ -1109,15 +1172,16 @@ function assignKelompokPeserta(isAssign) {
 
 function resetKelompokPeserta() {
   const kodeTes = ($("#kt-kode-tes").val() || "JADWAL_AKTIF").trim();
+  const gelNo = ($("#kt-gelombang-select").val() || "1").trim();
   const klpNo = ($("#kt-kelompok-select").val() || "1").trim();
-  ASSIGNED_MAP[`${kodeTes}|${klpNo}`] = new Set();
+  ASSIGNED_MAP[`${kodeTes}|${gelNo}|${klpNo}`] = new Set();
   $("#chkAllKT").prop("checked", false);
   renderTabelKelompokTes();
 }
 
 function renderStatusTesTable() {
   if (JADWAL_LIST.length === 0) {
-    $("#tbodyStatusTes").html('<tr><td colspan="6" class="text-center text-muted py-3">Belum ada jadwal tes aktif.</td></tr>');
+    $("#tbodyStatusTes").html('<tr><td colspan="6" class="text-center text-muted py-3">Belum ada jadwal tes aktif dari Admin Pusat.</td></tr>');
     return;
   }
 
@@ -1125,6 +1189,9 @@ function renderStatusTesTable() {
   SESI_AKTIF_LIST.forEach(su => {
     sesiByJadwal.set(Number(su.jadwalId), su.token);
   });
+
+  const gelSelected = $("#tok-gelombang-select").val() || "1";
+  const klpSelected = $("#tok-kelompok-select").val() || "1";
 
   $("#tbodyStatusTes").html(JADWAL_LIST.map((j, idx) => {
     const kode = j.kode_jadwal || `JDW-${j.id}`;
@@ -1139,7 +1206,7 @@ function renderStatusTesTable() {
         <td>${idx + 1}</td>
         <td>${escapeHtml(kode)}</td>
         <td>${escapeHtml(waktu)}</td>
-        <td>${escapeHtml(j.gelombang || "1")}</td>
+        <td>Gel ${escapeHtml(gelSelected)} / Klp ${escapeHtml(klpSelected)}</td>
         <td>
           <button type="button" class="btn btn-sm ${isSet ? "btn-secondary" : "btn-primary"}" ${isSet ? "disabled" : ""} onclick="setTokenJadwal(${Number(j.id)})">
             Set
@@ -1238,6 +1305,7 @@ function populateBankSoalFilters() {
 }
 
 function loadBankSoal() {
+  if (!isAdminPusat()) return;
   fetch(apiUrl("getDaftarSoal"))
     .then(r => r.json())
     .then(rows => {
@@ -1433,6 +1501,8 @@ $(document).ready(function () {
     $("#sidebarRoleLabel").text("ADMIN PUSAT");
     $("#adminIdentityText").text(`${adminSession.nama_admin || adminSession.username} • PUSAT`);
   }
+
+  $("#tok-gelombang-select, #tok-kelompok-select").on("change", renderStatusTesTable);
 
   renderDynamicTableHeaders();
   loadDashboard();
