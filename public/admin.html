@@ -137,24 +137,7 @@
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-bordered table-hover mb-0 small">
-            <thead class="thead-light">
-              <tr>
-                <th>No</th>
-                <th>Username</th>
-                <th>Password</th>
-                <th>Nama Peserta</th>
-                <th>L/P</th>
-                <th>Tgl Lahir</th>
-                <th>Kelas</th>
-                <th>Rombel</th>
-                <th>Gel</th>
-                <th>Sesi</th>
-                <th>Ruang</th>
-                <th class="col-sekolah-only">Sekolah</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
+            <thead class="thead-light" id="theadDataSiswa"></thead>
             <tbody id="tbodyDataSiswa"></tbody>
           </table>
         </div>
@@ -217,17 +200,7 @@
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-hover table-bordered mb-0 small">
-            <thead class="thead-light">
-              <tr>
-                <th style="width:45px;">No</th>
-                <th>Nama Kelompok Tes</th>
-                <th>Kelas</th>
-                <th class="col-sekolah-only">Sekolah</th>
-                <th>Jumlah Siswa</th>
-                <th class="wrap-col">Keterangan</th>
-                <th style="width:150px;">Aksi</th>
-              </tr>
-            </thead>
+            <thead class="thead-light" id="theadKelompokTes"></thead>
             <tbody id="tbodyKelompokTes">
               <tr><td colspan="7" class="text-center text-muted py-3">Memuat kelompok tes...</td></tr>
             </tbody>
@@ -256,7 +229,7 @@
             <label class="small font-weight-bold">Label Kelas Kelompok</label>
             <input type="text" class="form-control form-control-sm" id="kt-label-kelas" placeholder="Contoh: 6 atau Gabungan">
           </div>
-          <div class="col-md-3 form-group col-sekolah-only">
+          <div class="col-md-3 form-group menu-pusat-only">
             <label class="small font-weight-bold">Sekolah Target</label>
             <select class="form-control form-control-sm" id="kt-sekolah" onchange="renderChecklistKelompokTes()">
               <option value="">Semua Sekolah</option>
@@ -281,15 +254,20 @@
                 <option value="">Semua Sesi</option>
               </select>
             </div>
-            <div class="col-md-4 mb-2 mb-md-0">
-              <input type="text" class="form-control form-control-sm" id="kt-filter" placeholder="Cari nama, username, ruang..." oninput="renderChecklistKelompokTes()">
+            <div class="col-md-2 mb-2 mb-md-0">
+              <select class="form-control form-control-sm" id="kt-ruang" onchange="renderChecklistKelompokTes()">
+                <option value="">Semua Ruang</option>
+              </select>
             </div>
-            <div class="col-md-4 text-md-right">
+            <div class="col-md-3 mb-2 mb-md-0">
+              <input type="text" class="form-control form-control-sm" id="kt-filter" placeholder="Cari nama, username..." oninput="renderChecklistKelompokTes()">
+            </div>
+            <div class="col-md-3 text-md-right">
               <button type="button" class="btn btn-sm btn-success mr-1 mb-1" onclick="pilihSemuaTerfilterKT(true)">
-                <i class="fa fa-check-double"></i> Centang Hasil Filter
+                <i class="fa fa-check-double"></i> Centang Filter
               </button>
               <button type="button" class="btn btn-sm btn-outline-secondary mb-1" onclick="pilihSemuaTerfilterKT(false)">
-                <i class="fa fa-times"></i> Lepas Hasil Filter
+                <i class="fa fa-times"></i> Lepas Filter
               </button>
             </div>
           </div>
@@ -307,7 +285,7 @@
         </div>
 
         <!-- DAFTAR CHECKLIST SISWA -->
-        <div id="listPesertaKelompokTes" class="border rounded mb-3" style="max-height:380px;overflow-y:auto;background:#fff;">
+        <div id="listPesertaKelompokTes" class="border rounded mb-3" style="max-height:360px;overflow-y:auto;background:#fff;">
           <div class="text-muted small text-center py-3">Memuat daftar siswa...</div>
         </div>
 
@@ -328,20 +306,45 @@
     <div class="card shadow-sm">
       <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-book mr-1"></i> Bank Soal</h6>
-        <div class="d-flex align-items-center mt-2 mt-sm-0">
-          <button type="button" class="btn btn-sm btn-outline-success mr-2" onclick="downloadTemplateSoalCSV()">
+        <div class="d-flex align-items-center flex-wrap mt-2 mt-sm-0">
+          <button type="button" class="btn btn-sm btn-outline-success mr-2 mb-1" onclick="downloadTemplateSoalCSV()">
             <i class="fa fa-download"></i> Template Soal CSV
           </button>
-          <label class="btn btn-sm btn-success mr-2 mb-0">
+          <label class="btn btn-sm btn-success mr-2 mb-1">
             <i class="fa fa-upload"></i> Import Soal CSV
             <input type="file" id="csvSoalFile" accept=".csv,.txt" style="display:none;" onchange="handleImportSoalCSV(this)">
           </label>
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadBankSoal()">
+          <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadBankSoal()">
             <i class="fa fa-sync"></i> Refresh
           </button>
         </div>
       </div>
-      <div class="card-body p-0">
+      <div class="card-body">
+        <div class="row mb-3">
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="bs-kelas" onchange="renderBankSoalTable()">
+              <option value="">Semua Kelas</option>
+            </select>
+          </div>
+          <div class="col-md-3 mb-2">
+            <select class="form-control form-control-sm" id="bs-mapel" onchange="renderBankSoalTable()">
+              <option value="">Semua Mapel</option>
+            </select>
+          </div>
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="bs-paket" onchange="renderBankSoalTable()">
+              <option value="">Semua Paket</option>
+            </select>
+          </div>
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="bs-jenis" onchange="renderBankSoalTable()">
+              <option value="">Semua Jenis</option>
+            </select>
+          </div>
+          <div class="col-md-3 mb-2">
+            <input type="text" class="form-control form-control-sm" id="bs-cari" placeholder="Cari pertanyaan soal..." oninput="renderBankSoalTable()">
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-bordered table-hover mb-0 small">
             <thead class="thead-light">
@@ -414,9 +417,14 @@
     <div class="card shadow-sm">
       <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-user-clock mr-1"></i> Monitoring Siswa Aktif</h6>
-        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadAllSiswa()">
-          <i class="fa fa-sync"></i> Refresh Status
-        </button>
+        <div class="d-flex align-items-center flex-wrap mt-2 mt-sm-0">
+          <button type="button" class="btn btn-sm btn-warning text-white mr-2 mb-1" onclick="resetSemuaSesiOnline()">
+            <i class="fa fa-unlock"></i> Reset Semua Sesi Online
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadAllSiswa()">
+            <i class="fa fa-sync"></i> Refresh Status
+          </button>
+        </div>
       </div>
       <div class="card-body">
         <div class="row mb-3">
@@ -439,17 +447,7 @@
         </div>
         <div class="table-responsive">
           <table class="table table-bordered table-hover mb-0 small">
-            <thead class="thead-light">
-              <tr>
-                <th style="width:45px;">No</th>
-                <th>Peserta</th>
-                <th>Kelas</th>
-                <th class="col-sekolah-only">Sekolah</th>
-                <th class="wrap-col">Status Pengerjaan</th>
-                <th>Sesi / Ruang</th>
-                <th style="width:120px;">Aksi</th>
-              </tr>
-            </thead>
+            <thead class="thead-light" id="theadMonitoringSiswa"></thead>
             <tbody id="tbodyMonitoringSiswa"></tbody>
           </table>
         </div>
@@ -460,28 +458,49 @@
   <!-- 8. HASIL UJIAN -->
   <div id="tab-hasil-ujian" class="admin-section" style="display:none;">
     <div class="card shadow-sm">
-      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-poll mr-1"></i> Rekap Hasil Ujian</h6>
-        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadHasilUjian()">
-          <i class="fa fa-sync"></i> Refresh
-        </button>
+        <div class="d-flex align-items-center flex-wrap mt-2 mt-sm-0">
+          <button type="button" class="btn btn-sm btn-success mr-2 mb-1" onclick="exportHasilUjianExcel()">
+            <i class="fa fa-file-excel"></i> Export Excel
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-success mr-2 mb-1" onclick="exportHasilUjianCSV()">
+            <i class="fa fa-file-csv"></i> Export CSV
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadHasilUjian()">
+            <i class="fa fa-sync"></i> Refresh
+          </button>
+        </div>
       </div>
-      <div class="card-body p-0">
+      <div class="card-body">
+        <div class="row mb-3">
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="hu-kelas" onchange="renderHasilUjianTable()">
+              <option value="">Semua Kelas</option>
+            </select>
+          </div>
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="hu-mapel" onchange="renderHasilUjianTable()">
+              <option value="">Semua Mapel</option>
+            </select>
+          </div>
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="hu-gelombang" onchange="renderHasilUjianTable()">
+              <option value="">Semua Gelombang</option>
+            </select>
+          </div>
+          <div class="col-md-2 mb-2">
+            <select class="form-control form-control-sm" id="hu-ruang" onchange="renderHasilUjianTable()">
+              <option value="">Semua Ruang</option>
+            </select>
+          </div>
+          <div class="col-md-4 mb-2">
+            <input type="text" class="form-control form-control-sm" id="hu-cari" placeholder="Cari nama peserta..." oninput="renderHasilUjianTable()">
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-bordered table-hover mb-0 small">
-            <thead class="thead-light">
-              <tr>
-                <th>No</th>
-                <th>Waktu Selesai</th>
-                <th class="col-sekolah-only">Sekolah</th>
-                <th>Nama</th>
-                <th>Kelas</th>
-                <th>Mapel</th>
-                <th>PG</th>
-                <th>Uraian</th>
-                <th>Total</th>
-              </tr>
-            </thead>
+            <thead class="thead-light" id="theadHasilUjian"></thead>
             <tbody id="tbodyHasilUjian"></tbody>
           </table>
         </div>
@@ -524,6 +543,8 @@ const adminSession = JSON.parse(sessionStorage.getItem("admin_session") || local
 let ALL_SISWA = [];
 let KELOMPOK_LIST = [];
 let JADWAL_LIST = [];
+let BANK_SOAL_LIST = [];
+let HASIL_UJIAN_LIST = [];
 let SELECTED_KT_IDS = new Set();
 
 function isAdminPusat() {
@@ -559,6 +580,63 @@ function logoutAdmin() {
   window.location.href = "/index.html";
 }
 
+function renderDynamicTableHeaders() {
+  const pusat = isAdminPusat();
+
+  $("#theadDataSiswa").html(`
+    <tr>
+      <th>No</th>
+      <th>Username</th>
+      <th>Password</th>
+      <th>Nama Peserta</th>
+      <th>L/P</th>
+      <th>Tgl Lahir</th>
+      <th>Kelas</th>
+      <th>Rombel</th>
+      <th>Gel</th>
+      <th>Sesi</th>
+      <th>Ruang</th>
+      ${pusat ? "<th>Sekolah</th>" : ""}
+      <th>Status</th>
+      <th>Aksi</th>
+    </tr>`);
+
+  $("#theadKelompokTes").html(`
+    <tr>
+      <th style="width:45px;">No</th>
+      <th>Nama Kelompok Tes</th>
+      <th>Kelas</th>
+      ${pusat ? "<th>Sekolah</th>" : ""}
+      <th>Jumlah Siswa</th>
+      <th class="wrap-col">Keterangan</th>
+      <th style="width:150px;">Aksi</th>
+    </tr>`);
+
+  $("#theadMonitoringSiswa").html(`
+    <tr>
+      <th style="width:45px;">No</th>
+      <th>Peserta</th>
+      <th>Kelas</th>
+      ${pusat ? "<th>Sekolah</th>" : ""}
+      <th class="wrap-col">Status Pengerjaan</th>
+      <th>Sesi / Ruang</th>
+      <th style="width:120px;">Aksi</th>
+    </tr>`);
+
+  $("#theadHasilUjian").html(`
+    <tr>
+      <th>No</th>
+      <th>Waktu Selesai</th>
+      ${pusat ? "<th>Sekolah</th>" : ""}
+      <th>Nama</th>
+      <th>Kelas</th>
+      <th>Mapel</th>
+      <th>PG</th>
+      <th>Uraian</th>
+      <th>Total</th>
+    </tr>`);
+}
+
 function downloadCsvFile(filename, csvContent) {
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -588,6 +666,15 @@ function downloadTemplateSoalCSV() {
   downloadCsvFile("template_bank_soal.csv", csv);
 }
 
+function salinAkunSiswa(username, password) {
+  const teks = `Username: ${username}\nPassword: ${password}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(teks).then(() => {
+      Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Akun siswa disalin", showConfirmButton: false, timer: 1400 });
+    });
+  }
+}
+
 function switchTab(tabId, el) {
   if (tabId === "akun-admin" && !isAdminPusat()) return;
   $(".admin-section").hide();
@@ -607,21 +694,33 @@ function switchTab(tabId, el) {
     loadJadwalAndKelompokForToken();
     loadTokenAktif();
   }
-  if (tabId === "hasil-ujian") loadHasilUjian();
+  if (tabId === "hasil-ujian") {
+    loadAllSiswa().then(() => loadHasilUjian());
+  }
   if (tabId === "akun-admin") loadAdminUsers();
 }
 
-function populateFilterOptions() {
+function populateSiswaFilterOptions() {
   const kelasUnik = [...new Set(ALL_SISWA.map(s => String(s.kelas || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
   const sesiUnik = [...new Set(ALL_SISWA.map(s => String(s.sesi || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
+  const ruangUnik = [...new Set(ALL_SISWA.map(s => normalizeRuang(s.ruang)).filter(Boolean))].sort();
+  const gelUnik = [...new Set(ALL_SISWA.map(s => String(s.gelombang || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
   const sekolahUnik = [...new Set(ALL_SISWA.map(s => String(s.sekolah || "").trim()).filter(Boolean))].sort();
 
   const klsOptions = '<option value="">Semua Kelas</option>' + kelasUnik.map(k => `<option value="${escapeHtml(k)}">Kelas ${escapeHtml(k)}</option>`).join("");
   $("#kt-kelas").html(klsOptions);
   $("#mon-kelas").html(klsOptions);
+  $("#hu-kelas").html(klsOptions);
 
   const sesiOptions = '<option value="">Semua Sesi</option>' + sesiUnik.map(s => `<option value="${escapeHtml(s)}">Sesi ${escapeHtml(s)}</option>`).join("");
   $("#kt-sesi").html(sesiOptions);
+
+  const ruangOptions = '<option value="">Semua Ruang</option>' + ruangUnik.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+  $("#kt-ruang").html(ruangOptions);
+  $("#hu-ruang").html(ruangOptions);
+
+  const gelOptions = '<option value="">Semua Gelombang</option>' + gelUnik.map(g => `<option value="${escapeHtml(g)}">Gelombang ${escapeHtml(g)}</option>`).join("");
+  $("#hu-gelombang").html(gelOptions);
 
   const sekOptions = '<option value="">Semua Sekolah</option>' + sekolahUnik.map(sk => `<option value="${escapeHtml(sk)}">${escapeHtml(sk)}</option>`).join("");
   $("#kt-sekolah").html(sekOptions);
@@ -643,19 +742,24 @@ function loadAllSiswa() {
     .then(r => r.json())
     .then(rows => {
       ALL_SISWA = Array.isArray(rows) ? rows : [];
-      populateFilterOptions();
+      populateSiswaFilterOptions();
       renderDataSiswaTable();
       renderKelolaSiswaTable();
       renderMonitoringSiswaAktif();
       renderChecklistKelompokTes();
+      renderHasilUjianTable();
     });
 }
 
 function renderDataSiswaTable() {
+  const pusat = isAdminPusat();
+  const colSpan = pusat ? 14 : 13;
+
   if (ALL_SISWA.length === 0) {
-    $("#tbodyDataSiswa").html('<tr><td colspan="14" class="text-center text-muted py-3">Belum ada data siswa.</td></tr>');
+    $("#tbodyDataSiswa").html(`<tr><td colspan="${colSpan}" class="text-center text-muted py-3">Belum ada data siswa.</td></tr>`);
     return;
   }
+
   const html = ALL_SISWA.map((s, idx) => {
     const st = s.statusKerja || (s.isOnline ? "SEDANG MENGERJAKAN" : "IDLE");
     const badge = st === "SEDANG MENGERJAKAN"
@@ -675,10 +779,11 @@ function renderDataSiswaTable() {
         <td>${escapeHtml(s.gelombang || "1")}</td>
         <td>${escapeHtml(s.sesi || "1")}</td>
         <td>${escapeHtml(normalizeRuang(s.ruang))}</td>
-        <td class="col-sekolah-only">${escapeHtml(s.sekolah)}</td>
+        ${pusat ? `<td>${escapeHtml(s.sekolah)}</td>` : ""}
         <td>${badge}</td>
         <td>
-          <button type="button" class="btn btn-xs btn-sm btn-warning text-white" onclick="resetSesiSiswa('${escapeHtml(s.studentId)}', '${escapeHtml(s.nama)}')">Reset</button>
+          <button type="button" class="btn btn-xs btn-sm btn-outline-secondary mr-1" title="Salin Akun" onclick="salinAkunSiswa('${escapeHtml(s.username)}', '${escapeHtml(s.password)}')"><i class="fa fa-copy"></i></button>
+          <button type="button" class="btn btn-xs btn-sm btn-warning text-white mr-1" onclick="resetSesiSiswa('${escapeHtml(s.studentId)}', '${escapeHtml(s.nama)}')">Reset</button>
           <button type="button" class="btn btn-xs btn-sm btn-danger" onclick="hapusSiswa('${escapeHtml(s.studentId)}', '${escapeHtml(s.nama)}')">Hapus</button>
         </td>
       </tr>`;
@@ -742,6 +847,33 @@ function resetSesiSiswa(studentId, nama) {
     } else {
       Swal.fire("Error", res.error || "Gagal reset sesi.", "error");
     }
+  });
+}
+
+function resetSemuaSesiOnline() {
+  const onlineList = ALL_SISWA.filter(s => Boolean(s.isOnline));
+  if (onlineList.length === 0) {
+    return Swal.fire("Info", "Tidak ada siswa yang sedang berstatus online.", "info");
+  }
+  Swal.fire({
+    title: `Reset ${onlineList.length} sesi online?`,
+    text: "Semua siswa berstatus aktif akan direset ke IDLE.",
+    icon: "question",
+    showCancelButton: true,
+    confirmButtonText: "Ya, Reset Semua"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    Promise.all(onlineList.map(s =>
+      fetch(apiUrl("resetSesiSiswa"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: s.studentId })
+      }).then(resp => resp.json())
+    )).then(() => {
+      Swal.fire("Selesai", "Semua sesi online telah direset.", "success");
+      loadAllSiswa();
+      loadDashboard();
+    });
   });
 }
 
@@ -848,6 +980,9 @@ function handleImportSoalCSV(input) {
 
 /* MONITORING SISWA AKTIF */
 function renderMonitoringSiswaAktif() {
+  const pusat = isAdminPusat();
+  const colSpan = pusat ? 7 : 6;
+
   const kls = ($("#mon-kelas").val() || "").trim();
   const statusFilter = ($("#mon-status").val() || "").trim();
   const cari = ($("#mon-cari").val() || "").trim().toLowerCase();
@@ -864,7 +999,7 @@ function renderMonitoringSiswaAktif() {
   });
 
   if (rows.length === 0) {
-    $("#tbodyMonitoringSiswa").html('<tr><td colspan="7" class="text-center text-muted py-3">Tidak ada data siswa yang sesuai.</td></tr>');
+    $("#tbodyMonitoringSiswa").html(`<tr><td colspan="${colSpan}" class="text-center text-muted py-3">Tidak ada data siswa yang sesuai.</td></tr>`);
     return;
   }
 
@@ -886,9 +1021,9 @@ function renderMonitoringSiswaAktif() {
         <td>${idx + 1}</td>
         <td><b>${escapeHtml(s.nama)}</b><br><small class="text-muted">${escapeHtml(s.username)}</small></td>
         <td>${escapeHtml(s.kelas)}</td>
-        <td class="col-sekolah-only">${escapeHtml(s.sekolah)}</td>
+        ${pusat ? `<td>${escapeHtml(s.sekolah)}</td>` : ""}
         <td class="wrap-col">${badgeHtml}${mapelInfo}</td>
-        <td>Gel ${escapeHtml(s.gelombang)} / Sesi ${escapeHtml(s.sesi)} / ${escapeHtml(normalizeRuang(s.ruang))}</td>
+        <td>Gel ${escapeHtml(s.gelombang || 1)} / Sesi ${escapeHtml(s.sesi || 1)} / ${escapeHtml(normalizeRuang(s.ruang))}</td>
         <td>
           <button type="button" class="btn btn-xs btn-sm btn-warning text-white" onclick="resetSesiSiswa('${escapeHtml(s.studentId)}', '${escapeHtml(s.nama)}')">
             <i class="fa fa-redo"></i> Reset Sesi
@@ -912,8 +1047,11 @@ function loadKelompokTes() {
 }
 
 function renderKelompokTesTable() {
+  const pusat = isAdminPusat();
+  const colSpan = pusat ? 7 : 6;
+
   if (KELOMPOK_LIST.length === 0) {
-    $("#tbodyKelompokTes").html('<tr><td colspan="7" class="text-center text-muted py-3">Belum ada kelompok tes tersimpan.</td></tr>');
+    $("#tbodyKelompokTes").html(`<tr><td colspan="${colSpan}" class="text-center text-muted py-3">Belum ada kelompok tes tersimpan.</td></tr>`);
     return;
   }
 
@@ -922,7 +1060,7 @@ function renderKelompokTesTable() {
       <td>${idx + 1}</td>
       <td><b>${escapeHtml(g.nama_kelompok)}</b></td>
       <td>${escapeHtml(g.kelas || "-")}</td>
-      <td class="col-sekolah-only">${escapeHtml(g.sekolah || "-")}</td>
+      ${pusat ? `<td>${escapeHtml(g.sekolah || "-")}</td>` : ""}
       <td><span class="badge badge-info">${escapeHtml(g.jumlahPeserta ?? (g.studentIds || []).length)} siswa</span></td>
       <td class="wrap-col">${escapeHtml(g.keterangan || "-")}</td>
       <td>
@@ -937,6 +1075,7 @@ function renderKelompokTesTable() {
 function getFilteredStudentsKT() {
   const kls = ($("#kt-kelas").val() || "").trim();
   const sesi = ($("#kt-sesi").val() || "").trim();
+  const ruang = ($("#kt-ruang").val() || "").trim();
   const flt = ($("#kt-filter").val() || "").trim().toLowerCase();
   const sek = isAdminPusat() ? ($("#kt-sekolah").val() || "").trim() : (adminSession.sekolah || "");
 
@@ -944,6 +1083,7 @@ function getFilteredStudentsKT() {
     if (sek && s.sekolah !== sek) return false;
     if (kls && String(s.kelas) !== kls) return false;
     if (sesi && String(s.sesi) !== sesi) return false;
+    if (ruang && normalizeRuang(s.ruang) !== ruang) return false;
     if (flt) {
       const hay = `${s.nama} ${s.username} kelas ${s.kelas} gel ${s.gelombang} sesi ${s.sesi} ${s.ruang} ${s.rombel}`.toLowerCase();
       if (!hay.includes(flt)) return false;
@@ -1051,6 +1191,7 @@ function resetFormKelompokTes() {
   $("#kt-filter").val("");
   $("#kt-kelas").val("");
   $("#kt-sesi").val("");
+  $("#kt-ruang").val("");
   SELECTED_KT_IDS.clear();
   $("#judulFormKelompokTes").html('<i class="fa fa-plus-circle mr-1"></i> Buat Kelompok Tes Baru');
   renderChecklistKelompokTes();
@@ -1106,29 +1247,63 @@ function hapusKelompokTes(id, nama) {
   });
 }
 
-/* BANK SOAL, JADWAL/TOKEN, HASIL, ADMIN */
+/* BANK SOAL */
+function populateBankSoalFilters() {
+  const kelasUnik = [...new Set(BANK_SOAL_LIST.map(s => String(s.kelas || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
+  const mapelUnik = [...new Set(BANK_SOAL_LIST.map(s => String(s.mapel || "").trim()).filter(Boolean))].sort();
+  const paketUnik = [...new Set(BANK_SOAL_LIST.map(s => String(s.paket_soal || "").trim()).filter(Boolean))].sort();
+  const jenisUnik = [...new Set(BANK_SOAL_LIST.map(s => String(s.jenis || "").trim()).filter(Boolean))].sort();
+
+  $("#bs-kelas").html('<option value="">Semua Kelas</option>' + kelasUnik.map(k => `<option value="${escapeHtml(k)}">Kelas ${escapeHtml(k)}</option>`).join(""));
+  $("#bs-mapel").html('<option value="">Semua Mapel</option>' + mapelUnik.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join(""));
+  $("#bs-paket").html('<option value="">Semua Paket</option>' + paketUnik.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join(""));
+  $("#bs-jenis").html('<option value="">Semua Jenis</option>' + jenisUnik.map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join(""));
+}
+
 function loadBankSoal() {
   fetch(apiUrl("getDaftarSoal"))
     .then(r => r.json())
     .then(rows => {
-      const list = Array.isArray(rows) ? rows : [];
-      if (list.length === 0) {
-        $("#tbodyBankSoal").html('<tr><td colspan="7" class="text-center text-muted py-3">Belum ada soal.</td></tr>');
-        return;
-      }
-      $("#tbodyBankSoal").html(list.map((s, idx) => `
-        <tr>
-          <td>${idx + 1}</td>
-          <td>${escapeHtml(s.kelas)}</td>
-          <td>${escapeHtml(s.mapel)}</td>
-          <td>${escapeHtml(s.paket_soal || "-")}</td>
-          <td>${escapeHtml(s.jenis)}</td>
-          <td class="wrap-col">${escapeHtml(s.pertanyaan)}</td>
-          <td>${escapeHtml(s.skor)}</td>
-        </tr>`).join(""));
+      BANK_SOAL_LIST = Array.isArray(rows) ? rows : [];
+      populateBankSoalFilters();
+      renderBankSoalTable();
     });
 }
 
+function renderBankSoalTable() {
+  const kls = ($("#bs-kelas").val() || "").trim();
+  const mapel = ($("#bs-mapel").val() || "").trim();
+  const paket = ($("#bs-paket").val() || "").trim();
+  const jenis = ($("#bs-jenis").val() || "").trim();
+  const cari = ($("#bs-cari").val() || "").trim().toLowerCase();
+
+  const filtered = BANK_SOAL_LIST.filter(s => {
+    if (kls && String(s.kelas || "").trim() !== kls) return false;
+    if (mapel && String(s.mapel || "").trim() !== mapel) return false;
+    if (paket && String(s.paket_soal || "").trim() !== paket) return false;
+    if (jenis && String(s.jenis || "").trim() !== jenis) return false;
+    if (cari && !String(s.pertanyaan || "").toLowerCase().includes(cari)) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    $("#tbodyBankSoal").html('<tr><td colspan="7" class="text-center text-muted py-3">Tidak ada soal yang cocok.</td></tr>');
+    return;
+  }
+
+  $("#tbodyBankSoal").html(filtered.map((s, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td>${escapeHtml(s.kelas)}</td>
+      <td>${escapeHtml(s.mapel)}</td>
+      <td>${escapeHtml(s.paket_soal || "-")}</td>
+      <td>${escapeHtml(s.jenis)}</td>
+      <td class="wrap-col">${escapeHtml(s.pertanyaan)}</td>
+      <td>${escapeHtml(s.skor)}</td>
+    </tr>`).join(""));
+}
+
+/* JADWAL & TOKEN */
 function loadJadwalAndKelompokForToken() {
   Promise.all([
     fetch(apiUrl("getJadwalPusat")).then(r => r.json()),
@@ -1201,30 +1376,133 @@ function hapusToken(token) {
   .then(() => loadTokenAktif());
 }
 
+/* HASIL UJIAN */
+function findSiswaMetaForHasil(h) {
+  const namaH = String(h.nama || "").trim().toLowerCase();
+  const klsH = String(h.kelas || "").trim().toLowerCase();
+  const sekH = String(h.sekolah || "").trim().toLowerCase();
+
+  return ALL_SISWA.find(s => {
+    const namaS = String(s.nama || "").trim().toLowerCase();
+    const klsS = String(s.kelas || "").trim().toLowerCase();
+    const sekS = String(s.sekolah || "").trim().toLowerCase();
+    return namaS === namaH && (!klsH || klsS === klsH) && (!sekH || sekS === sekH);
+  }) || null;
+}
+
+function populateHasilUjianFilters() {
+  const mapelUnik = [...new Set(HASIL_UJIAN_LIST.map(h => String(h.mapel || "").trim()).filter(Boolean))].sort();
+  $("#hu-mapel").html('<option value="">Semua Mapel</option>' + mapelUnik.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join(""));
+}
+
+function getFilteredHasilUjian() {
+  const kls = ($("#hu-kelas").val() || "").trim();
+  const mapel = ($("#hu-mapel").val() || "").trim();
+  const gel = ($("#hu-gelombang").val() || "").trim();
+  const ruang = ($("#hu-ruang").val() || "").trim();
+  const cari = ($("#hu-cari").val() || "").trim().toLowerCase();
+
+  return HASIL_UJIAN_LIST.map(h => {
+    const meta = findSiswaMetaForHasil(h);
+    return {
+      ...h,
+      gelombang: String(h.gelombang || meta?.gelombang || "1").trim(),
+      ruang: normalizeRuang(h.ruang || meta?.ruang || "Ruang 1")
+    };
+  }).filter(item => {
+    if (kls && String(item.kelas || "").trim() !== kls) return false;
+    if (mapel && String(item.mapel || "").trim() !== mapel) return false;
+    if (gel && item.gelombang !== gel) return false;
+    if (ruang && item.ruang !== ruang) return false;
+    if (cari) {
+      const hay = `${item.nama} ${item.kelas} ${item.mapel} ${item.sekolah}`.toLowerCase();
+      if (!hay.includes(cari)) return false;
+    }
+    return true;
+  });
+}
+
 function loadHasilUjian() {
-  fetch(apiUrl("getRekapHasil"))
+  return fetch(apiUrl("getRekapHasil"))
     .then(r => r.json())
     .then(rows => {
-      const list = Array.isArray(rows) ? rows : [];
-      if (list.length === 0) {
-        $("#tbodyHasilUjian").html('<tr><td colspan="9" class="text-center text-muted py-3">Belum ada hasil ujian.</td></tr>');
-        return;
-      }
-      $("#tbodyHasilUjian").html(list.map((h, idx) => `
-        <tr>
-          <td>${idx + 1}</td>
-          <td>${escapeHtml(h.waktu)}</td>
-          <td class="col-sekolah-only">${escapeHtml(h.sekolah)}</td>
-          <td><b>${escapeHtml(h.nama)}</b></td>
-          <td>${escapeHtml(h.kelas)}</td>
-          <td>${escapeHtml(h.mapel)}</td>
-          <td>${escapeHtml(h.pg)}</td>
-          <td>${escapeHtml(h.uraian)}</td>
-          <td><b>${escapeHtml(h.total)}</b></td>
-        </tr>`).join(""));
+      HASIL_UJIAN_LIST = Array.isArray(rows) ? rows : [];
+      populateHasilUjianFilters();
+      renderHasilUjianTable();
     });
 }
 
+function renderHasilUjianTable() {
+  const pusat = isAdminPusat();
+  const colSpan = pusat ? 9 : 8;
+  const list = getFilteredHasilUjian();
+
+  if (list.length === 0) {
+    $("#tbodyHasilUjian").html(`<tr><td colspan="${colSpan}" class="text-center text-muted py-3">Belum ada hasil ujian yang sesuai.</td></tr>`);
+    return;
+  }
+
+  $("#tbodyHasilUjian").html(list.map((h, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td>${escapeHtml(h.waktu)}</td>
+      ${pusat ? `<td>${escapeHtml(h.sekolah)}</td>` : ""}
+      <td><b>${escapeHtml(h.nama)}</b></td>
+      <td>${escapeHtml(h.kelas)}</td>
+      <td>${escapeHtml(h.mapel)}</td>
+      <td>${escapeHtml(h.pg)}</td>
+      <td>${escapeHtml(h.uraian)}</td>
+      <td><b>${escapeHtml(h.total)}</b></td>
+    </tr>`).join(""));
+}
+
+function exportHasilUjianCSV() {
+  const pusat = isAdminPusat();
+  const rows = getFilteredHasilUjian();
+  if (rows.length === 0) return Swal.fire("Info", "Tidak ada data hasil ujian untuk diekspor.", "info");
+
+  const headers = pusat
+    ? ["No", "Waktu Selesai", "Sekolah", "Nama", "Kelas", "Mapel", "Gelombang", "Ruang", "PG", "Uraian", "Total"]
+    : ["No", "Waktu Selesai", "Nama", "Kelas", "Mapel", "Gelombang", "Ruang", "PG", "Uraian", "Total"];
+
+  const csvLines = [headers.join(",")];
+  rows.forEach((h, i) => {
+    const vals = pusat
+      ? [i + 1, h.waktu, h.sekolah, h.nama, h.kelas, h.mapel, h.gelombang, h.ruang, h.pg, h.uraian, h.total]
+      : [i + 1, h.waktu, h.nama, h.kelas, h.mapel, h.gelombang, h.ruang, h.pg, h.uraian, h.total];
+    csvLines.push(vals.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+  });
+
+  downloadCsvFile("rekap_hasil_ujian.csv", csvLines.join("\n"));
+}
+
+function exportHasilUjianExcel() {
+  const pusat = isAdminPusat();
+  const rows = getFilteredHasilUjian();
+  if (rows.length === 0) return Swal.fire("Info", "Tidak ada data hasil ujian untuk diekspor.", "info");
+
+  const thHtml = pusat
+    ? "<th>No</th><th>Waktu Selesai</th><th>Sekolah</th><th>Nama</th><th>Kelas</th><th>Mapel</th><th>Gelombang</th><th>Ruang</th><th>PG</th><th>Uraian</th><th>Total</th>"
+    : "<th>No</th><th>Waktu Selesai</th><th>Nama</th><th>Kelas</th><th>Mapel</th><th>Gelombang</th><th>Ruang</th><th>PG</th><th>Uraian</th><th>Total</th>";
+
+  const trHtml = rows.map((h, i) => pusat
+    ? `<tr><td>${i + 1}</td><td>${escapeHtml(h.waktu)}</td><td>${escapeHtml(h.sekolah)}</td><td>${escapeHtml(h.nama)}</td><td>${escapeHtml(h.kelas)}</td><td>${escapeHtml(h.mapel)}</td><td>${escapeHtml(h.gelombang)}</td><td>${escapeHtml(h.ruang)}</td><td>${escapeHtml(h.pg)}</td><td>${escapeHtml(h.uraian)}</td><td>${escapeHtml(h.total)}</td></tr>`
+    : `<tr><td>${i + 1}</td><td>${escapeHtml(h.waktu)}</td><td>${escapeHtml(h.nama)}</td><td>${escapeHtml(h.kelas)}</td><td>${escapeHtml(h.mapel)}</td><td>${escapeHtml(h.gelombang)}</td><td>${escapeHtml(h.ruang)}</td><td>${escapeHtml(h.pg)}</td><td>${escapeHtml(h.uraian)}</td><td>${escapeHtml(h.total)}</td></tr>`
+  ).join("");
+
+  const xlsContent = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></body></html>`;
+  const blob = new Blob([xlsContent], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "rekap_hasil_ujian.xls";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ADMIN USERS */
 function loadAdminUsers() {
   if (!isAdminPusat()) return;
   fetch(apiUrl("getAdminUsers"))
@@ -1245,7 +1523,6 @@ function loadAdminUsers() {
 $(document).ready(function () {
   if (!isAdminPusat()) {
     $(".menu-pusat-only").hide();
-    $(".col-sekolah-only").hide();
     $("#sidebarRoleLabel").text("ADMIN SEKOLAH");
     $("#adminIdentityText").text(`${adminSession.nama_admin || adminSession.username} • ${adminSession.sekolah || ""}`);
   } else {
@@ -1253,6 +1530,7 @@ $(document).ready(function () {
     $("#adminIdentityText").text(`${adminSession.nama_admin || adminSession.username} • PUSAT`);
   }
 
+  renderDynamicTableHeaders();
   loadDashboard();
 });
 </script>
