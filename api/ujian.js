@@ -144,6 +144,56 @@ async function getCompletedMapelSiswa({ studentId, username, nama, kelas, sekola
   return [...completed];
 }
 
+function getStudentStatusInfo(siswaRow, hasilRows) {
+  const sid = String(siswaRow.student_id || "").trim().toLowerCase();
+  const usr = String(siswaRow.username || "").trim().toLowerCase();
+  const nama = String(siswaRow.nama || "").trim().toLowerCase();
+  const kls = String(siswaRow.kelas || "").trim().toLowerCase();
+  const sek = String(siswaRow.sekolah || "").trim().toLowerCase();
+
+  const selesaiMapel = [];
+  (hasilRows || []).forEach((h) => {
+    const hSid = String(h.student_id || "").trim().toLowerCase();
+    const hUsr = String(h.username || "").trim().toLowerCase();
+    const hNama = String(h.nama || "").trim().toLowerCase();
+    const hKls = String(h.kelas || "").trim().toLowerCase();
+    const hSek = String(h.sekolah || "").trim().toLowerCase();
+
+    const cocok =
+      (sid && hSid && sid === hSid) ||
+      (usr && hUsr && usr === hUsr) ||
+      (nama && hNama && nama === hNama && (!kls || !hKls || kls === hKls) && (!sek || !hSek || isSameSchool(hSek, sek)));
+
+    if (cocok && h.mapel && !selesaiMapel.includes(h.mapel)) {
+      selesaiMapel.push(h.mapel);
+    }
+  });
+
+  if (Boolean(siswaRow.is_online)) {
+    return {
+      statusKerja: "SEDANG MENGERJAKAN",
+      selesaiMapel,
+      keteranganStatus: selesaiMapel.length > 0
+        ? `Sedang mengerjakan (Selesai: ${selesaiMapel.join(", ")})`
+        : "Sedang mengerjakan ujian"
+    };
+  }
+
+  if (selesaiMapel.length > 0) {
+    return {
+      statusKerja: "SELESAI MENGERJAKAN",
+      selesaiMapel,
+      keteranganStatus: `Selesai mengerjakan: ${selesaiMapel.join(", ")}`
+    };
+  }
+
+  return {
+    statusKerja: "IDLE",
+    selesaiMapel: [],
+    keteranganStatus: "Belum mulai / Idle"
+  };
+}
+
 export default async function handler(req, res) {
   if (!supabaseUrl || !supabaseKey || !supabase) {
     return res.status(500).json({ status: "ERROR", error: "Konfigurasi Supabase belum lengkap." });
@@ -159,7 +209,6 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 0A. SISWA: AMBIL MATA PELAJARAN AKTIF (MENYARING MAPEL YANG SUDAH SELESAI DIKERJAKAN)
     if (action === "getActiveMapel") {
       const kelasSiswa = String(req.query.kelas || "").trim().toLowerCase();
       const sekolahSiswa = String(req.query.sekolah || "").trim().toLowerCase();
@@ -222,7 +271,6 @@ export default async function handler(req, res) {
       return res.status(200).json([...mapelSet]);
     }
 
-    // 0B. SISWA: VALIDASI TOKEN, CEK MAPEL SELESAI & CEK LOGIN GANDA
     if (action === "checkToken") {
       const body = req.body || {};
       const tokenInput = String(body.token || "").trim().toUpperCase();
@@ -284,7 +332,6 @@ export default async function handler(req, res) {
       const finalKelas = siswaRow?.kelas || kelasInput || sesiMatch.kelas || "";
       const finalSekolah = siswaRow?.sekolah || sekolahInput || sesiMatch.sekolah_target || "";
 
-      // Cegah masuk kembali jika mata pelajaran sudah diselesaikan
       const completedMapel = await getCompletedMapelSiswa({
         studentId: finalStudentId,
         username: siswaRow?.username || usernameInput,
@@ -299,7 +346,6 @@ export default async function handler(req, res) {
         });
       }
 
-      // Cegah login ganda jika siswa masih berstatus online/aktif mengerjakan
       if (siswaRow && Boolean(siswaRow.is_online)) {
         return res.status(200).json({
           status: "ERROR",
@@ -350,7 +396,6 @@ export default async function handler(req, res) {
       });
     }
 
-    // 0C. SISWA: AMBIL DAFTAR SOAL UNTUK UJIAN AKTIF
     if (action === "getSoalUjian") {
       const kelasParam = String(req.query.kelas || "").trim();
       const mapelParam = String(req.query.mapel || "").trim();
@@ -383,7 +428,6 @@ export default async function handler(req, res) {
       return res.status(200).json(data || []);
     }
 
-    // 0D. SISWA: SIMPAN HASIL UJIAN, HITUNG SKOR & SET STATUS ONLINE = FALSE
     if (action === "simpanHasilUjian") {
       const b = req.body || {};
       const jawaban = b.jawaban && typeof b.jawaban === "object" ? b.jawaban : {};
@@ -441,6 +485,8 @@ export default async function handler(req, res) {
       }
 
       const insertPayload = {
+        student_id: studentId || null,
+        username: username || null,
         sekolah,
         nama,
         kelas: kelas || "-",
@@ -465,7 +511,6 @@ export default async function handler(req, res) {
       });
     }
 
-    // 1. DASHBOARD
     if (action === "getDashboardData") {
       const [siswaRes, jadwalRes, soalRes] = await Promise.all([
         supabase.from("siswa").select("*"),
@@ -491,9 +536,12 @@ export default async function handler(req, res) {
       });
     }
 
-    // 2. DATA SISWA & IMPORT CSV OTOMATIS USERNAME/PASSWORD
     if (action === "getAllSiswa") {
-      const { data, error } = await supabase.from("siswa").select("*");
+      const [{ data, error }, { data: hasilRows }] = await Promise.all([
+        supabase.from("siswa").select("*"),
+        supabase.from("hasil_ujian").select("student_id, username, nama, kelas, sekolah, mapel, waktu_selesai")
+      ]);
+
       if (error) {
         return res.status(500).json({ status: "ERROR", error: error.message });
       }
@@ -506,21 +554,27 @@ export default async function handler(req, res) {
           return String(a.nama || a.username || "").localeCompare(String(b.nama || b.username || ""), "id");
         });
 
-      const mapped = filteredRows.map((s) => ({
-        studentId: s.student_id || String(s.id),
-        nama: s.nama || "-",
-        jenisKelamin: s.jenis_kelamin || "-",
-        tglLahir: s.tanggal_lahir || "-",
-        kelas: s.kelas || "-",
-        rombel: s.rombel || "-",
-        gelombang: s.gelombang || "1",
-        sesi: s.sesi || "1",
-        ruang: s.ruang || "Ruang 1",
-        sekolah: s.sekolah || "-",
-        username: s.username || "-",
-        password: s.password || "-",
-        isOnline: Boolean(s.is_online)
-      }));
+      const mapped = filteredRows.map((s) => {
+        const stInfo = getStudentStatusInfo(s, hasilRows || []);
+        return {
+          studentId: s.student_id || String(s.id),
+          nama: s.nama || "-",
+          jenisKelamin: s.jenis_kelamin || "-",
+          tglLahir: s.tanggal_lahir || "-",
+          kelas: s.kelas || "-",
+          rombel: s.rombel || "-",
+          gelombang: s.gelombang || "1",
+          sesi: s.sesi || "1",
+          ruang: s.ruang || "Ruang 1",
+          sekolah: s.sekolah || "-",
+          username: s.username || "-",
+          password: s.password || "-",
+          isOnline: Boolean(s.is_online),
+          statusKerja: stInfo.statusKerja,
+          selesaiMapel: stInfo.selesaiMapel,
+          keteranganStatus: stInfo.keteranganStatus
+        };
+      });
 
       return res.status(200).json(mapped);
     }
@@ -728,7 +782,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 3. KELOMPOK TES
     if (action === "getKelompokTes") {
       let q = supabase.from("kelompok_tes").select("*").order("created_at", { ascending: false });
       if (!isPusat && adminSekolah) {
@@ -833,7 +886,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 4. BANK SOAL
     if (action === "getDaftarSoal") {
       let q = supabase.from("bank_soal").select("*").order("kelas", { ascending: true }).order("nomor_urut", { ascending: true });
       if (!isPusat && adminSekolah) {
@@ -908,7 +960,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 5. KELOLA JADWAL PUSAT & AKTIVASI TOKEN SEKOLAH (VIA KELOMPOK TES)
     if (action === "getJadwalPusat") {
       const { data: jadwalList, error } = await supabase
         .from("jadwal_ujian_pusat")
@@ -1228,7 +1279,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ status: "SUCCESS" });
     }
 
-    // 6. REKAP HASIL UJIAN
     if (action === "getRekapHasil") {
       const { data, error } = await supabase.from("hasil_ujian").select("*").order("waktu_selesai", { ascending: false });
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -1249,7 +1299,6 @@ export default async function handler(req, res) {
       return res.status(200).json(mapped);
     }
 
-    // 7. MANAJEMEN ADMIN SEKOLAH (KHUSUS ADMIN PUSAT - IMPORT / EXPORT CSV)
     if (action === "getAdminUsers") {
       if (!isPusat) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
       const { data, error } = await supabase.from("admin_users").select("*").order("id", { ascending: true });
