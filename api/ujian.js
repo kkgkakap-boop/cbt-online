@@ -95,6 +95,23 @@ function resolveScope(req) {
   };
 }
 
+function extractQuestionImageUrl(row) {
+  if (!row || typeof row !== "object") return "";
+  const candidates = [
+    row.gambar_url,
+    row.image_url,
+    row.url_gambar,
+    row.gambar,
+    row.image,
+    row.foto
+  ];
+  for (const c of candidates) {
+    const val = String(c || "").trim();
+    if (val) return val;
+  }
+  return "";
+}
+
 async function syncExpiredSchedules() {
   if (!supabase) return;
   const nowIso = new Date().toISOString();
@@ -195,6 +212,14 @@ function getStudentStatusInfo(siswaRow, hasilRows) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
+
   if (!supabaseUrl || !supabaseKey || !supabase) {
     return res.status(500).json({ status: "ERROR", error: "Konfigurasi Supabase belum lengkap." });
   }
@@ -460,7 +485,12 @@ export default async function handler(req, res) {
         data = fallbackRes.data || [];
       }
 
-      return res.status(200).json(data || []);
+      const normalized = (data || []).map((row) => ({
+        ...row,
+        gambar_url: extractQuestionImageUrl(row)
+      }));
+
+      return res.status(200).json(normalized);
     }
 
     if (action === "simpanHasilUjian") {
@@ -836,17 +866,14 @@ export default async function handler(req, res) {
       if (!namaClean) {
         return res.status(400).json({ status: "ERROR", error: "Nama kelompok tes wajib diisi." });
       }
-      if (ids.length === 0) {
-        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 siswa untuk dimasukkan ke kelompok tes." });
-      }
 
       const { data: siswaRows } = await supabase.from("siswa").select("student_id, kelas, sekolah");
       const siswaById = new Map((siswaRows || []).map(s => [String(s.student_id), s]));
-      const kelasClean = String(kelas || siswaById.get(String(ids[0]))?.kelas || "1").trim();
+      const kelasClean = String(kelas || (ids[0] && siswaById.get(String(ids[0]))?.kelas) || "1").trim();
 
       const sekolahOwner = !isPusat && adminSekolah
         ? adminSekolah
-        : String(sekolahTarget || siswaById.get(String(ids[0]))?.sekolah || adminSekolah || "PUSAT").trim();
+        : String(sekolahTarget || (ids[0] && siswaById.get(String(ids[0]))?.sekolah) || adminSekolah || "PUSAT").trim();
 
       let kelompokId = id ? Number(id) : null;
 
@@ -880,13 +907,14 @@ export default async function handler(req, res) {
         kelompokId = created.id;
       }
 
-      const memberRows = ids.map((sid) => ({
-        kelompok_id: kelompokId,
-        student_id: String(sid)
-      }));
-
-      const { error: mErr } = await supabase.from("kelompok_tes_peserta").insert(memberRows);
-      if (mErr) return res.status(500).json({ status: "ERROR", error: mErr.message });
+      if (ids.length > 0) {
+        const memberRows = ids.map((sid) => ({
+          kelompok_id: kelompokId,
+          student_id: String(sid)
+        }));
+        const { error: mErr } = await supabase.from("kelompok_tes_peserta").insert(memberRows);
+        if (mErr) return res.status(500).json({ status: "ERROR", error: mErr.message });
+      }
 
       return res.status(200).json({ status: "SUCCESS", id: kelompokId, jumlahPeserta: ids.length });
     }
@@ -914,7 +942,12 @@ export default async function handler(req, res) {
         .order("kelas", { ascending: true })
         .order("nomor_urut", { ascending: true });
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
-      return res.status(200).json(data || []);
+
+      const normalized = (data || []).map((row) => ({
+        ...row,
+        gambar_url: extractQuestionImageUrl(row)
+      }));
+      return res.status(200).json(normalized);
     }
 
     if (action === "uploadSoalBatch") {
@@ -938,6 +971,8 @@ export default async function handler(req, res) {
         const mapel = String(r.mapel || body.defaultMapel || "").trim();
         if (!kelas || !mapel) return;
 
+        const gambarUrl = extractQuestionImageUrl(r);
+
         records.push({
           nomor_urut: Number(r.nomor_urut || r.no || idx + 1) || idx + 1,
           kelas,
@@ -945,6 +980,7 @@ export default async function handler(req, res) {
           paket_soal: String(r.paket_soal || r.paket || body.defaultPaket || "PAKET_UTAMA").trim() || "PAKET_UTAMA",
           jenis: String(r.jenis || "PG").trim().toUpperCase(),
           pertanyaan,
+          gambar_url: gambarUrl || null,
           opsi_a: String(r.opsi_a || r.a || "").trim(),
           opsi_b: String(r.opsi_b || r.b || "").trim(),
           opsi_c: String(r.opsi_c || r.c || "").trim(),
