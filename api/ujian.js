@@ -314,7 +314,7 @@ export default async function handler(req, res) {
           .maybeSingle();
 
         if (!parentJadwal || !parentJadwal.aktif_pusat || !isWithinTimeWindow(parentJadwal.mulai_at, parentJadwal.selesai_at, nowMs)) {
-          return res.status(200).json({ status: "ERROR", data: "Jadwal pusat untuk token ini sedang tidak aktif atau sudah dihapus." });
+          return res.status(200).json({ status: "ERROR", data: "Jadwal pusat untuk token ini sedang tidak aktif atau sudah habis." });
         }
       }
 
@@ -983,7 +983,9 @@ export default async function handler(req, res) {
         };
       });
 
-      const finalList = isPusat ? enriched : enriched.filter((j) => Boolean(j.aktif_pusat));
+      const finalList = isPusat
+        ? enriched
+        : enriched.filter((j) => Boolean(j.aktif_pusat) && j.dalamJam);
       return res.status(200).json(finalList);
     }
 
@@ -1140,7 +1142,6 @@ export default async function handler(req, res) {
         if (!isPusat && adminSekolah && su.sekolah_target !== adminSekolah && su.sekolah_target !== "PUSAT") {
           return false;
         }
-        // Jika jadwal_id ada, pastikan jadwal induk masih ada dan aktif_pusat === true
         if (su.jadwal_id) {
           const parent = jadwalMap.get(Number(su.jadwal_id));
           if (!parent || !parent.aktif_pusat || !isWithinTimeWindow(parent.mulai_at, parent.selesai_at, nowMs)) {
