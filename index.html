@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login Ujian Siswa CBT</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; padding: 16px; color: #0f172a; }
+    .card { width: 100%; max-width: 400px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.28); }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { margin: 0 0 18px; font-size: 13px; color: #475569; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b; }
+    input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+    .btn { width: 100%; padding: 11px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+    .btn:hover { background: #1e40af; }
+    .msg { margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
+    .msg.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Login Peserta Ujian</h1>
+    <p class="sub">Masukkan username dan password yang diberikan oleh admin sekolah.</p>
+
+    <form id="formSiswa" autocomplete="off">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" type="text" required placeholder="Masukkan username siswa" />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" required placeholder="Masukkan password siswa" />
+      </div>
+      <button type="submit" class="btn">Masuk Ujian</button>
+    </form>
+
+    <div id="pesanError" class="msg"></div>
+  </div>
+
+  <script>
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function tampilkanError(teks) {
+      const box = document.getElementById("pesanError");
+      box.className = "msg err";
+      box.innerHTML = escapeHtml(teks);
+    }
+
+    document.getElementById("formSiswa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const box = document.getElementById("pesanError");
+      box.className = "msg";
+      box.textContent = "";
+
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login_siswa", username, password })
+      });
+
+      const out = await res.json();
+      if (out.status === "SUCCESS") {
+        sessionStorage.setItem("student_session", JSON.stringify({ ...out.data, authToken: out.authToken }));
+        window.location.href = "/konfirmasi.html";
+      } else {
+        tampilkanError(out.data || "Username atau Password Salah!");
+      }
+    });
+  </script>
+</body>
+</html>
