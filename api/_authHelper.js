@@ -1,58 +1,82 @@
-import crypto from 'crypto';
+const crypto = require("crypto");
 
-const SECRET = process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'dev-secret-change-me';
+function getSessionSecret() {
+  const secret =
+    process.env.SESSION_SECRET ||
+    process.env.JWT_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-function base64UrlEncode(obj) {
-  return Buffer.from(JSON.stringify(obj)).toString('base64url');
+  if (!secret || String(secret).trim().length < 16) {
+    throw new Error("SESSION_SECRET belum dikonfigurasi dengan aman di environment.");
+  }
+  return String(secret).trim();
 }
 
-function base64UrlDecode(str) {
-  return JSON.parse(Buffer.from(str, 'base64url').toString('utf8'));
+function base64UrlEncode(input) {
+  return Buffer.from(input).toString("base64url");
 }
 
-export function signToken(payload, ttlSeconds = 60 * 60 * 8) {
-  const header = base64UrlEncode({ alg: 'HS256', typ: 'JWT' });
-  const body = base64UrlEncode({
+function base64UrlDecode(input) {
+  return Buffer.from(input, "base64url").toString("utf8");
+}
+
+function signToken(payload, expiresInSeconds = 8 * 3600) {
+  const secret = getSessionSecret();
+  const now = Math.floor(Date.now() / 1000);
+  const fullPayload = {
     ...payload,
-    exp: Math.floor(Date.now() / 1000) + ttlSeconds
-  });
-  const sig = crypto
-    .createHmac('sha256', SECRET)
-    .update(`${header}.${body}`)
-    .digest('base64url');
-  return `${header}.${body}.${sig}`;
+    iat: now,
+    exp: now + expiresInSeconds
+  };
+  const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const body = base64UrlEncode(JSON.stringify(fullPayload));
+  const data = `${header}.${body}`;
+  const sig = crypto.createHmac("sha256", secret).update(data).digest("base64url");
+  return `${data}.${sig}`;
 }
 
-export function verifyToken(token) {
-  if (!token || typeof token !== 'string') return null;
-  const parts = token.split('.');
+function verifyToken(token) {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
   if (parts.length !== 3) return null;
+
   const [header, body, sig] = parts;
+  const data = `${header}.${body}`;
 
-  const expectedSig = crypto
-    .createHmac('sha256', SECRET)
-    .update(`${header}.${body}`)
-    .digest('base64url');
-
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+  let secret;
+  try {
+    secret = getSessionSecret();
+  } catch {
     return null;
   }
 
+  const expectedSig = crypto.createHmac("sha256", secret).update(data).digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
   try {
-    const decoded = base64UrlDecode(body);
-    if (!decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) return null;
-    return decoded;
+    const payload = JSON.parse(base64UrlDecode(body));
+    const now = Math.floor(Date.now() / 1000);
+    if (!payload.exp || payload.exp < now) return null;
+    return payload;
   } catch {
     return null;
   }
 }
 
-export function getBearerOrHeaderToken(req, headerName = 'x-auth-token') {
-  const authHeader = req.headers['authorization'] || req.headers['Authorization'];
-  if (authHeader && authHeader.startsWith('Bearer ')) {
+function getBearerOrHeaderToken(req) {
+  const authHeader = req.headers["authorization"] || req.headers["Authorization"];
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
     return authHeader.slice(7).trim();
   }
-  return (req.headers[headerName] || '').toString().trim();
+  const customToken = req.headers["x-auth-token"] || req.headers["x-student-token"];
+  return typeof customToken === "string" ? customToken.trim() : "";
 }
+
+module.exports = {
+  signToken,
+  verifyToken,
+  getBearerOrHeaderToken
+};

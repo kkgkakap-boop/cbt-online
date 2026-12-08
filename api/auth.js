@@ -1,205 +1,272 @@
-import { createClient } from '@supabase/supabase-js';
-import bcrypt from 'bcryptjs';
-import { signToken } from './_authHelper.js';
+const { createClient } = require("@supabase/supabase-js");
+const bcrypt = require("bcryptjs");
+const { signToken } = require("./_authHelper");
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-const loginAttempts = new Map();
-const MAX_ATTEMPTS = 15;
-const WINDOW_MS = 10 * 60 * 1000;
+function getSupabase() {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur.");
+  }
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false }
+  });
+}
 
-function checkRateLimit(ip) {
+function getClientIp(req) {
+  const xff = req.headers["x-forwarded-for"];
+  if (typeof xff === "string" && xff.length > 0) {
+    return xff.split(",")[0].trim();
+  }
+  return req.socket?.remoteAddress || "unknown";
+}
+
+async function checkRateLimit(supabase, bucketKey, maxAttempts = 10, windowSeconds = 300) {
   const now = Date.now();
-  const entry = loginAttempts.get(ip);
-  if (!entry || now > entry.resetAt) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+  const windowMs = windowSeconds * 1000;
+
+  try {
+    const { data: row } = await supabase
+      .from("rate_limits")
+      .select("key, attempts, window_start")
+      .eq("key", bucketKey)
+      .maybeSingle();
+
+    if (!row) {
+      await supabase.from("rate_limits").upsert({
+        key: bucketKey,
+        attempts: 1,
+        window_start: new Date(now).toISOString()
+      });
+      return true;
+    }
+
+    const startMs = new Date(row.window_start).getTime();
+    if (now - startMs > windowMs) {
+      await supabase.from("rate_limits").upsert({
+        key: bucketKey,
+        attempts: 1,
+        window_start: new Date(now).toISOString()
+      });
+      return true;
+    }
+
+    if (row.attempts >= maxAttempts) {
+      return false;
+    }
+
+    await supabase
+      .from("rate_limits")
+      .update({ attempts: row.attempts + 1 })
+      .eq("key", bucketKey);
+    return true;
+  } catch {
     return true;
   }
-  if (entry.count >= MAX_ATTEMPTS) return false;
-  entry.count += 1;
-  return true;
 }
 
-async function verifyAndUpgradePassword(rawPass, storedPass, tableName, idColumn, idValue) {
-  if (!storedPass) return false;
-  const cleanStored = String(storedPass).trim();
-  const isBcrypt = /^\$2[aby]\$\d{2}\$/.test(cleanStored);
-
-  if (isBcrypt) {
-    return bcrypt.compare(rawPass, cleanStored);
-  }
-
-  // Jika di database diisi teks polos (misal 'admin123'), cocokkan lalu hash otomatis
-  if (rawPass === cleanStored && supabase) {
-    const newHash = await bcrypt.hash(rawPass, 10);
-    await supabase.from(tableName).update({ password: newHash }).eq(idColumn, idValue);
-    return true;
-  }
-
-  return false;
+function isBcryptHash(str) {
+  return typeof str === "string" && /^\$2[aby]\$\d{2}\$.{53}$/.test(str);
 }
 
-export default async function handler(req, res) {
-  const method = (req.method || '').toUpperCase();
+function isValidEmail(val) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val || "").trim());
+}
 
-  if (method === 'OPTIONS') {
-    return res.status(204).end();
+function isValidNpsn(val) {
+  return /^\d{8}$/.test(String(val || "").trim());
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") {
+    return res.status(405).json({ status: "ERROR", data: "Method not allowed" });
   }
 
-  if (method !== 'POST') {
-    return res.status(405).json({ status: 'ERROR', data: `Method not allowed (${method || 'UNKNOWN'})` });
+  let supabase;
+  try {
+    supabase = getSupabase();
+  } catch (err) {
+    return res.status(500).json({ status: "ERROR", data: err.message });
   }
 
-  if (!supabase) {
-    return res.status(200).json({
-      status: 'ERROR',
-      data: 'Konfigurasi SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY di Vercel belum lengkap.'
+  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  const action = String(body.action || "").trim();
+  const ip = getClientIp(req);
+
+  const allowed = await checkRateLimit(supabase, `${action}:${ip}`, 12, 300);
+  if (!allowed) {
+    return res.status(429).json({
+      status: "ERROR",
+      data: "Terlalu banyak percobaan. Silakan tunggu beberapa menit."
     });
   }
 
-  const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').toString().split(',')[0].trim();
-  if (!checkRateLimit(ip)) {
-    return res.status(429).json({ status: 'ERROR', data: 'Terlalu banyak percobaan login. Coba lagi beberapa menit.' });
-  }
-
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const { action, username, password } = body;
-    const cleanUser = (username || '').toString().trim();
-    const rawPass = (password || '').toString();
+    // 1. Pendaftaran akun mandiri sekolah (username email, password, sekolah, npsn)
+    if (action === "register_sekolah") {
+      const username = String(body.username || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const sekolah = String(body.sekolah || "").trim();
+      const npsn = String(body.npsn || "").trim();
 
-    if (!cleanUser || !rawPass) {
-      return res.status(200).json({ status: 'ERROR', data: 'Username dan password wajib diisi.' });
-    }
+      if (!isValidEmail(username)) {
+        return res.status(400).json({ status: "ERROR", data: "Username harus berupa alamat email yang valid." });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ status: "ERROR", data: "Password minimal 6 karakter." });
+      }
+      if (sekolah.length < 3) {
+        return res.status(400).json({ status: "ERROR", data: "Nama sekolah wajib diisi." });
+      }
+      if (!isValidNpsn(npsn)) {
+        return res.status(400).json({ status: "ERROR", data: "NPSN harus terdiri dari 8 digit angka." });
+      }
 
-    if (action === 'login_siswa') {
-      const { data: siswa, error } = await supabase
-        .from('siswa')
-        .select('*')
-        .eq('username', cleanUser)
+      const { data: existingEmail } = await supabase
+        .from("admin_users")
+        .select("id")
+        .eq("username", username)
         .maybeSingle();
 
+      if (existingEmail) {
+        return res.status(409).json({ status: "ERROR", data: "Email / username tersebut sudah terdaftar." });
+      }
+
+      const { data: existingNpsn } = await supabase
+        .from("admin_users")
+        .select("id")
+        .eq("npsn", npsn)
+        .maybeSingle();
+
+      if (existingNpsn) {
+        return res.status(409).json({ status: "ERROR", data: "NPSN tersebut sudah memiliki akun sekolah." });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+
+      const { data: created, error } = await supabase
+        .from("admin_users")
+        .insert({
+          username,
+          password_hash: passwordHash,
+          sekolah,
+          npsn,
+          role: "SEKOLAH",
+          is_active: true
+        })
+        .select("id, username, sekolah, npsn, role, created_at")
+        .single();
+
       if (error) {
-        return res.status(200).json({ status: 'ERROR', data: `Gagal membaca data siswa: ${error.message}` });
+        return res.status(500).json({ status: "ERROR", data: "Gagal mendaftarkan akun sekolah." });
       }
+
+      return res.status(201).json({
+        status: "SUCCESS",
+        data: created,
+        message: "Akun sekolah berhasil dibuat. Silakan login menggunakan email dan password Anda."
+      });
+    }
+
+    // 2. Login Admin Sekolah / Pusat
+    if (action === "login_admin") {
+      const username = String(body.username || "").trim().toLowerCase();
+      const password = String(body.password || "");
+
+      if (!username || !password) {
+        return res.status(400).json({ status: "ERROR", data: "Username (email) dan password wajib diisi." });
+      }
+
+      const { data: admin } = await supabase
+        .from("admin_users")
+        .select("id, username, password_hash, sekolah, npsn, role, is_active")
+        .eq("username", username)
+        .maybeSingle();
+
+      if (!admin || admin.is_active === false || !isBcryptHash(admin.password_hash)) {
+        return res.status(401).json({ status: "ERROR", data: "Username atau Password Salah!" });
+      }
+
+      const match = await bcrypt.compare(password, admin.password_hash);
+      if (!match) {
+        return res.status(401).json({ status: "ERROR", data: "Username atau Password Salah!" });
+      }
+
+      const userPayload = {
+        id: admin.id,
+        username: admin.username,
+        sekolah: admin.sekolah,
+        npsn: admin.npsn,
+        role: admin.role || "SEKOLAH"
+      };
+
+      const authToken = signToken(userPayload, 8 * 3600);
+
+      return res.status(200).json({
+        status: "SUCCESS",
+        data: userPayload,
+        authToken
+      });
+    }
+
+    // 3. Login Siswa
+    if (action === "login_siswa") {
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      const npsn = String(body.npsn || "").trim();
+
+      if (!username || !password) {
+        return res.status(400).json({ status: "ERROR", data: "Username dan password wajib diisi." });
+      }
+
+      let query = supabase
+        .from("siswa")
+        .select("*")
+        .eq("username", username);
+
+      if (npsn) {
+        query = query.eq("npsn", npsn);
+      }
+
+      const { data: siswa } = await query.maybeSingle();
       if (!siswa) {
-        return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Salah!' });
+        return res.status(401).json({ status: "ERROR", data: "Username atau Password Salah!" });
       }
 
-      const storedSiswaPass = siswa.password ?? siswa.password_hash ?? siswa.pass ?? '';
-      const validPass = await verifyAndUpgradePassword(rawPass, storedSiswaPass, 'siswa', 'student_id', siswa.student_id);
-      if (!validPass) {
-        return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Salah!' });
+      let validPassword = false;
+      if (isBcryptHash(siswa.password)) {
+        validPassword = await bcrypt.compare(password, siswa.password);
+      } else if (String(siswa.password || "") === password) {
+        validPassword = true;
+        const newHash = await bcrypt.hash(password, 10);
+        await supabase.from("siswa").update({ password: newHash }).eq("id", siswa.id);
       }
 
-      const staleCutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-      await supabase
-        .from('active_sessions')
-        .update({ status: 'EXPIRED_PING' })
-        .eq('student_id', siswa.student_id)
-        .eq('status', 'ON_PROGRESS')
-        .lt('last_ping', staleCutoff);
-
-      const { data: activeSess } = await supabase
-        .from('active_sessions')
-        .select('session_token')
-        .eq('student_id', siswa.student_id)
-        .eq('status', 'ON_PROGRESS')
-        .limit(1);
-
-      if (activeSess && activeSess.length > 0) {
-        return res.status(200).json({
-          status: 'ERROR',
-          data: 'Akun masih memiliki sesi ujian aktif. Hubungi operator sekolah untuk reset sesi.'
-        });
+      if (!validPassword) {
+        return res.status(401).json({ status: "ERROR", data: "Username atau Password Salah!" });
       }
 
       const studentPayload = {
-        typ: 'student',
-        studentId: siswa.student_id,
-        nama: siswa.nama,
-        kelas: siswa.kelas,
-        sekolah: siswa.sekolah,
-        gelombang: siswa.gelombang || '1',
-        sesi: siswa.sesi || '1'
+        id: siswa.id,
+        username: siswa.username,
+        nama: siswa.nama || siswa.username,
+        sekolah: siswa.sekolah || "",
+        npsn: siswa.npsn || "",
+        role: "SISWA"
       };
-      const authToken = signToken(studentPayload);
+
+      const authToken = signToken(studentPayload, 4 * 3600);
 
       return res.status(200).json({
-        status: 'SUCCESS',
-        authToken,
-        data: {
-          studentId: siswa.student_id,
-          nama: siswa.nama,
-          kelas: siswa.kelas,
-          sekolah: siswa.sekolah,
-          gelombang: siswa.gelombang || '1',
-          sesi: siswa.sesi || '1'
-        }
+        status: "SUCCESS",
+        data: studentPayload,
+        authToken
       });
     }
 
-    if (action === 'login_admin') {
-      const { data: admin, error } = await supabase
-        .from('admin_users')
-        .select('*')
-        .eq('username', cleanUser)
-        .maybeSingle();
-
-      if (error) {
-        return res.status(200).json({ status: 'ERROR', data: `Gagal membaca tabel admin_users: ${error.message}` });
-      }
-      if (!admin) {
-        return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Admin Salah!' });
-      }
-
-      const storedAdminPass = admin.password ?? admin.password_hash ?? admin.pass ?? '';
-      const adminIdCol = admin.id !== undefined ? 'id' : 'username';
-      const adminIdVal = admin.id !== undefined ? admin.id : admin.username;
-
-      const validPass = await verifyAndUpgradePassword(rawPass, storedAdminPass, 'admin_users', adminIdCol, adminIdVal);
-      if (!validPass) {
-        return res.status(200).json({ status: 'ERROR', data: 'Username atau Password Admin Salah!' });
-      }
-
-      const normRole = String(admin.role || 'SEKOLAH').trim().toUpperCase();
-      const isPusat = normRole === 'PUSAT';
-      const permissions = {
-        canUploadSoal: isPusat ? true : Boolean(admin.can_upload_soal),
-        canManageSiswa: isPusat ? true : Boolean(admin.can_manage_siswa),
-        canResetSiswa: isPusat ? true : Boolean(admin.can_reset_siswa),
-        canExportNilai: isPusat ? true : Boolean(admin.can_export_nilai)
-      };
-
-      const adminPayload = {
-        typ: 'admin',
-        adminId: admin.id ?? admin.username,
-        username: admin.username,
-        namaAdmin: admin.nama_admin || admin.nama || admin.username,
-        role: isPusat ? 'PUSAT' : 'SEKOLAH',
-        sekolah: admin.sekolah || null,
-        permissions
-      };
-      const authToken = signToken(adminPayload);
-
-      return res.status(200).json({
-        status: 'SUCCESS',
-        authToken,
-        data: {
-          username: admin.username,
-          namaAdmin: adminPayload.namaAdmin,
-          role: adminPayload.role,
-          sekolah: adminPayload.sekolah,
-          permissions
-        }
-      });
-    }
-
-    return res.status(400).json({ status: 'ERROR', data: 'Aksi tidak dikenal.' });
+    return res.status(400).json({ status: "ERROR", data: "Aksi tidak dikenali." });
   } catch (err) {
-    console.error('Auth error:', err);
-    return res.status(500).json({ status: 'ERROR', data: `Server Error: ${err?.message || 'Unknown error'}` });
+    return res.status(500).json({ status: "ERROR", data: err.message || "Terjadi kesalahan server." });
   }
-}
+};
