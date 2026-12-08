@@ -1,85 +1,188 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simulasi AKM | LOGIN</title>
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.0/css/all.css">
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal CBT Sekolah Mandiri</title>
   <style>
-    body { background:#e9ecef; }
-    .header-custom {
-      background:#326698; background-image:url('https://pusmendik.kemendikdasmen.go.id/tka/images/bg-top.png');
-      background-repeat:no-repeat; background-position:left; height:150px;
-      position:fixed; top:0; left:0; right:0; z-index:10;
-    }
-    #loader { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; opacity:0.8; z-index:9999; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; padding: 16px; color: #0f172a; }
+    .card { width: 100%; max-width: 440px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.28); }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { margin: 0 0 18px; font-size: 13px; color: #475569; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 18px; }
+    .tab-btn { border: 0; background: transparent; padding: 8px 6px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; }
+    .tab-btn.active { background: #1d4ed8; color: #fff; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #1e293b; }
+    input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+    .btn { width: 100%; padding: 11px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+    .btn:hover { background: #1e40af; }
+    .msg { margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
+    .msg.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .msg.ok { display: block; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
   </style>
 </head>
 <body>
+  <div class="card">
+    <h1 id="judulPortal">Portal Ujian CBT</h1>
+    <p class="sub" id="subPortal">Masuk sesuai peran atau daftarkan akun sekolah baru.</p>
 
-<div class="container-fluid text-white header-custom">
-  <div class="row"><div class="col pl-5 pt-2">
-    <table><tr>
-      <td><img style="height:70px" src="https://pusmendik.kemendikdasmen.go.id/tka/images/logo-kemdikbud-71x72.png"></td>
-      <td class="pl-2"><b>PUSMENDIK</b><br><small>APLIKASI ANBK</small></td>
-    </tr></table>
-  </div></div>
-</div>
-
-<div class="container" style="margin-top:170px;">
-  <div class="d-flex justify-content-center">
-    <div class="card shadow" style="width:420px; border-radius:10px; border:0;">
-      <div class="card-body p-4">
-        <h5><b>Selamat Datang</b></h5>
-        <small class="text-muted">Silakan login dengan username dan password Anda</small>
-        <form id="formLogin" class="mt-4" onsubmit="event.preventDefault(); login();">
-          <div class="input-group mb-3">
-            <div class="input-group-prepend"><span class="input-group-text bg-white border-0"><i class="fa fa-user-circle"></i></span></div>
-            <input type="text" class="form-control border-0" style="border-bottom:2px solid #eee;" placeholder="Username" id="username" autocomplete="username">
-          </div>
-          <div class="input-group mb-4">
-            <div class="input-group-prepend"><span class="input-group-text bg-white border-0"><i class="fa fa-lock"></i></span></div>
-            <input type="password" class="form-control border-0" style="border-bottom:2px solid #eee;" placeholder="Password" id="password" autocomplete="current-password">
-          </div>
-          <button type="submit" class="btn btn-primary btn-block" style="border-radius:25px;">Login</button>
-        </form>
-      </div>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="siswa">Login Siswa</button>
+      <button type="button" class="tab-btn" data-tab="admin">Login Admin</button>
+      <button type="button" class="tab-btn" data-tab="daftar">Daftar Sekolah</button>
     </div>
+
+    <!-- Form Login Siswa -->
+    <form id="formSiswa" class="panel active" autocomplete="off">
+      <div class="field">
+        <label for="siswaNpsn">NPSN Sekolah (Opsional)</label>
+        <input id="siswaNpsn" type="text" maxlength="8" placeholder="Contoh: 2052xxxx" />
+      </div>
+      <div class="field">
+        <label for="siswaUsername">Username Peserta</label>
+        <input id="siswaUsername" type="text" required placeholder="Masukkan username siswa" />
+      </div>
+      <div class="field">
+        <label for="siswaPassword">Password Peserta</label>
+        <input id="siswaPassword" type="password" required placeholder="Masukkan password siswa" />
+      </div>
+      <button type="submit" class="btn">Masuk Ujian Siswa</button>
+    </form>
+
+    <!-- Form Login Admin -->
+    <form id="formAdmin" class="panel" autocomplete="off">
+      <div class="field">
+        <label for="adminUsername">Username (Email Sekolah)</label>
+        <input id="adminUsername" type="email" required placeholder="admin@sekolah.sch.id" />
+      </div>
+      <div class="field">
+        <label for="adminPassword">Password Admin</label>
+        <input id="adminPassword" type="password" required placeholder="Masukkan password admin" />
+      </div>
+      <button type="submit" class="btn">Masuk Panel Admin</button>
+    </form>
+
+    <!-- Form Daftar Akun Mandiri Sekolah -->
+    <form id="formDaftar" class="panel" autocomplete="off">
+      <div class="field">
+        <label for="regSekolah">Nama Sekolah</label>
+        <input id="regSekolah" type="text" required placeholder="Contoh: UPTD SDN Tobai Timur 1" />
+      </div>
+      <div class="field">
+        <label for="regNpsn">NPSN (8 Digit)</label>
+        <input id="regNpsn" type="text" maxlength="8" required placeholder="Contoh: 2052xxxx" />
+      </div>
+      <div class="field">
+        <label for="regUsername">Username (Email)</label>
+        <input id="regUsername" type="email" required placeholder="sekolah@email.com" />
+      </div>
+      <div class="field">
+        <label for="regPassword">Password (Minimal 6 Karakter)</label>
+        <input id="regPassword" type="password" minlength="6" required placeholder="Buat password kuat" />
+      </div>
+      <button type="submit" class="btn">Daftar Akun Sekolah</button>
+    </form>
+
+    <div id="pesanStatus" class="msg"></div>
   </div>
-</div>
 
-<div id="loader"><img src="https://pusmendik.kemendikdasmen.go.id/tka/_assets/images/loader2.gif" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%)"></div>
-
-<script>
-function login() {
-  const u = ($("#username").val() || "").trim();
-  const p = $("#password").val() || "";
-  if (!u || !p) return alert("Isi data lengkap!");
-
-  $("#loader").show();
-  fetch("/api/auth", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "login_siswa", username: u, password: p })
-  })
-  .then(res => res.json())
-  .then(res => {
-    if (res.status === "SUCCESS") {
-      sessionStorage.setItem("user_siswa", JSON.stringify(res.data));
-      sessionStorage.setItem("student_token", res.authToken);
-      window.top.location.href = "/konfirmasi.html";
-    } else {
-      $("#loader").hide();
-      alert(res.data);
+  <script>
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
-  })
-  .catch(err => {
-    $("#loader").hide();
-    alert("Error: " + err.message);
-  });
-}
-</script>
+
+    function tampilkanPesan(teks, tipe = "err") {
+      const box = document.getElementById("pesanStatus");
+      box.className = `msg ${tipe === "ok" ? "ok" : "err"}`;
+      box.innerHTML = escapeHtml(teks);
+    }
+
+    function bersihkanPesan() {
+      const box = document.getElementById("pesanStatus");
+      box.className = "msg";
+      box.textContent = "";
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        bersihkanPesan();
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        if (target === "siswa") document.getElementById("formSiswa").classList.add("active");
+        if (target === "admin") document.getElementById("formAdmin").classList.add("active");
+        if (target === "daftar") document.getElementById("formDaftar").classList.add("active");
+      });
+    });
+
+    async function postAuth(payload) {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    document.getElementById("formSiswa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      bersihkanPesan();
+      const npsn = document.getElementById("siswaNpsn").value.trim();
+      const username = document.getElementById("siswaUsername").value.trim();
+      const password = document.getElementById("siswaPassword").value;
+
+      const out = await postAuth({ action: "login_siswa", npsn, username, password });
+      if (out.status === "SUCCESS") {
+        sessionStorage.setItem("student_session", JSON.stringify({ ...out.data, authToken: out.authToken }));
+        window.location.href = "/konfirmasi.html";
+      } else {
+        tampilkanPesan(out.data || "Login siswa gagal.", "err");
+      }
+    });
+
+    document.getElementById("formAdmin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      bersihkanPesan();
+      const username = document.getElementById("adminUsername").value.trim();
+      const password = document.getElementById("adminPassword").value;
+
+      const out = await postAuth({ action: "login_admin", username, password });
+      if (out.status === "SUCCESS") {
+        sessionStorage.setItem("admin_session", JSON.stringify({ ...out.data, authToken: out.authToken }));
+        window.location.href = "/admin.html";
+      } else {
+        tampilkanPesan(out.data || "Login admin gagal.", "err");
+      }
+    });
+
+    document.getElementById("formDaftar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      bersihkanPesan();
+      const sekolah = document.getElementById("regSekolah").value.trim();
+      const npsn = document.getElementById("regNpsn").value.trim();
+      const username = document.getElementById("regUsername").value.trim();
+      const password = document.getElementById("regPassword").value;
+
+      const out = await postAuth({ action: "register_sekolah", sekolah, npsn, username, password });
+      if (out.status === "SUCCESS") {
+        tampilkanPesan(out.message || "Akun sekolah berhasil dibuat.", "ok");
+        document.getElementById("formDaftar").reset();
+        document.getElementById("adminUsername").value = username;
+      } else {
+        tampilkanPesan(out.data || "Pendaftaran akun sekolah gagal.", "err");
+      }
+    });
+  </script>
 </body>
 </html>
