@@ -3,10 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel Admin CBT Mandiri</title>
+  <title>Admin & Pendaftaran Sekolah CBT</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: #f8fafc; color: #0f172a; }
+    .auth-wrap { min-height: 100vh; display: grid; place-items: center; background: #0f172a; padding: 16px; }
+    .auth-card { width: 100%; max-width: 430px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.3); }
+    .auth-card h1 { margin: 0 0 6px; font-size: 20px; }
+    .auth-card p { margin: 0 0 16px; font-size: 13px; color: #475569; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 16px; }
+    .tab-btn { border: 0; background: transparent; padding: 8px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; }
+    .tab-btn.active { background: #1d4ed8; color: #fff; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    input { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+    .btn { width: 100%; padding: 10px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+    .btn:hover { background: #1e40af; }
+    .msg { margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
+    .msg.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .msg.ok { display: block; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+
+    #panelAdmin { display: none; }
     header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .meta { font-size: 13px; color: #cbd5e1; }
     .btn-logout { background: #dc2626; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
@@ -14,9 +34,7 @@
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
     h2 { margin: 0 0 14px; font-size: 17px; }
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #334155; }
-    input { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-    .btn-primary { background: #1d4ed8; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    .btn-sm { width: auto; padding: 10px 16px; margin-top: 12px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
     th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 8px; text-align: left; }
     th { background: #f1f5f9; font-weight: 700; }
@@ -24,59 +42,109 @@
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <div id="infoSekolah" style="font-weight:700;font-size:16px;">Panel Admin CBT</div>
-      <div id="infoAkun" class="meta">Memverifikasi sesi...</div>
-    </div>
-    <button id="btnLogout" type="button" class="btn-logout">Keluar</button>
-  </header>
+  <!-- Layar Login Admin & Daftar Admin Sekolah (Tanpa Login Siswa) -->
+  <div id="layarAuthAdmin" class="auth-wrap">
+    <div class="auth-card">
+      <h1>Portal Admin Sekolah</h1>
+      <p>Login admin atau daftarkan akun sekolah mandiri.</p>
 
-  <main>
-    <section class="card">
-      <h2>Tambah Akun Sekolah Mandiri</h2>
-      <form id="formTambahAkun" autocomplete="off">
-        <div class="grid-4">
-          <div>
-            <label for="akunUsername">Username (Email)</label>
-            <input id="akunUsername" type="email" required placeholder="admin@sekolah.sch.id" />
-          </div>
-          <div>
-            <label for="akunPassword">Password</label>
-            <input id="akunPassword" type="password" minlength="6" required placeholder="Min. 6 karakter" />
-          </div>
-          <div>
-            <label for="akunSekolah">Nama Sekolah</label>
-            <input id="akunSekolah" type="text" required placeholder="Nama sekolah" />
-          </div>
-          <div>
-            <label for="akunNpsn">NPSN (8 Digit)</label>
-            <input id="akunNpsn" type="text" maxlength="8" required placeholder="2052xxxx" />
-          </div>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="login">Login Admin</button>
+        <button type="button" class="tab-btn" data-tab="daftar">Daftar Admin Sekolah</button>
+      </div>
+
+      <form id="formLoginAdmin" class="panel active" autocomplete="off">
+        <div class="field">
+          <label for="loginUsername">Username (Email)</label>
+          <input id="loginUsername" type="email" required placeholder="admin@sekolah.sch.id" />
         </div>
-        <button type="submit" class="btn-primary">Simpan Akun Sekolah</button>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required placeholder="Masukkan password" />
+        </div>
+        <button type="submit" class="btn">Masuk Admin</button>
       </form>
-    </section>
 
-    <section class="card">
-      <h2>Daftar Akun Sekolah Terdaftar</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>No</th>
-            <th>Username (Email)</th>
-            <th>Sekolah</th>
-            <th>NPSN</th>
-            <th>Role</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="tbodyAkun">
-          <tr><td colspan="6">Memuat daftar akun...</td></tr>
-        </tbody>
-      </table>
-    </section>
-  </main>
+      <form id="formDaftarAdmin" class="panel" autocomplete="off">
+        <div class="field">
+          <label for="regUsername">Username (Email)</label>
+          <input id="regUsername" type="email" required placeholder="sekolah@email.com" />
+        </div>
+        <div class="field">
+          <label for="regPassword">Password</label>
+          <input id="regPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" />
+        </div>
+        <div class="field">
+          <label for="regSekolah">Sekolah</label>
+          <input id="regSekolah" type="text" required placeholder="Nama sekolah" />
+        </div>
+        <div class="field">
+          <label for="regNpsn">NPSN (8 Digit)</label>
+          <input id="regNpsn" type="text" maxlength="8" required placeholder="2052xxxx" />
+        </div>
+        <button type="submit" class="btn">Daftar Akun Sekolah</button>
+      </form>
+
+      <div id="pesanAuth" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard Admin Sekolah Setelah Login -->
+  <div id="panelAdmin">
+    <header>
+      <div>
+        <div id="infoSekolah" style="font-weight:700;font-size:16px;">Admin CBT</div>
+        <div id="infoAkun" class="meta"></div>
+      </div>
+      <button id="btnLogout" type="button" class="btn-logout">Keluar</button>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>Tambah Akun Admin Sekolah</h2>
+        <form id="formTambahAkun" autocomplete="off">
+          <div class="grid-4">
+            <div>
+              <label for="akunUsername">Username (Email)</label>
+              <input id="akunUsername" type="email" required placeholder="admin@sekolah.sch.id" />
+            </div>
+            <div>
+              <label for="akunPassword">Password</label>
+              <input id="akunPassword" type="password" minlength="6" required placeholder="Min. 6 karakter" />
+            </div>
+            <div>
+              <label for="akunSekolah">Sekolah</label>
+              <input id="akunSekolah" type="text" required placeholder="Nama sekolah" />
+            </div>
+            <div>
+              <label for="akunNpsn">NPSN (8 Digit)</label>
+              <input id="akunNpsn" type="text" maxlength="8" required placeholder="2052xxxx" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-sm">Simpan Akun Sekolah</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Daftar Akun Admin Sekolah</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Username (Email)</th>
+              <th>Sekolah</th>
+              <th>NPSN</th>
+              <th>Role</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyAkun">
+            <tr><td colspan="6">Memuat daftar akun...</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
 
   <script>
     function escapeHtml(value) {
@@ -88,6 +156,36 @@
         .replace(/'/g, "&#39;");
     }
 
+    function tampilkanPesanAuth(teks, tipe = "err") {
+      const box = document.getElementById("pesanAuth");
+      box.className = `msg ${tipe === "ok" ? "ok" : "err"}`;
+      box.innerHTML = escapeHtml(teks);
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const box = document.getElementById("pesanAuth");
+        box.className = "msg";
+        box.textContent = "";
+
+        const tab = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        if (tab === "login") document.getElementById("formLoginAdmin").classList.add("active");
+        if (tab === "daftar") document.getElementById("formDaftarAdmin").classList.add("active");
+      });
+    });
+
+    async function postAuth(payload) {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
     let adminSession = null;
     try {
       adminSession = JSON.parse(sessionStorage.getItem("admin_session") || "null");
@@ -95,25 +193,63 @@
       adminSession = null;
     }
 
-    if (!adminSession || !adminSession.authToken) {
-      sessionStorage.removeItem("admin_session");
-      window.location.href = "/index.html";
+    function tampilkanDashboardAdmin() {
+      document.getElementById("layarAuthAdmin").style.display = "none";
+      document.getElementById("panelAdmin").style.display = "block";
+      document.getElementById("infoSekolah").textContent =
+        `${escapeHtml(adminSession.sekolah || "Sekolah")} (NPSN: ${escapeHtml(adminSession.npsn || "-")})`;
+      document.getElementById("infoAkun").textContent =
+        `Login: ${escapeHtml(adminSession.username || "")} • Role: ${escapeHtml(adminSession.role || "SEKOLAH")}`;
+
+      if (String(adminSession.role || "").toUpperCase() !== "PUSAT" && adminSession.npsn) {
+        const npsnInput = document.getElementById("akunNpsn");
+        npsnInput.value = adminSession.npsn;
+        npsnInput.readOnly = true;
+      }
+
+      muatDaftarAkun();
     }
 
-    document.getElementById("infoSekolah").textContent =
-      `${escapeHtml(adminSession.sekolah || "Sekolah")} (NPSN: ${escapeHtml(adminSession.npsn || "-")})`;
-    document.getElementById("infoAkun").textContent =
-      `Login sebagai: ${escapeHtml(adminSession.username || "")} • Role: ${escapeHtml(adminSession.role || "SEKOLAH")}`;
-
-    if (String(adminSession.role || "").toUpperCase() !== "PUSAT" && adminSession.npsn) {
-      const npsnInput = document.getElementById("akunNpsn");
-      npsnInput.value = adminSession.npsn;
-      npsnInput.readOnly = true;
+    if (adminSession && adminSession.authToken) {
+      tampilkanDashboardAdmin();
     }
+
+    document.getElementById("formLoginAdmin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("loginUsername").value.trim();
+      const password = document.getElementById("loginPassword").value;
+
+      const out = await postAuth({ action: "login_admin", username, password });
+      if (out.status === "SUCCESS") {
+        adminSession = { ...out.data, authToken: out.authToken };
+        sessionStorage.setItem("admin_session", JSON.stringify(adminSession));
+        tampilkanDashboardAdmin();
+      } else {
+        tampilkanPesanAuth(out.data || "Username atau Password Salah!", "err");
+      }
+    });
+
+    document.getElementById("formDaftarAdmin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("regUsername").value.trim();
+      const password = document.getElementById("regPassword").value;
+      const sekolah = document.getElementById("regSekolah").value.trim();
+      const npsn = document.getElementById("regNpsn").value.trim();
+
+      const out = await postAuth({ action: "register_sekolah", username, password, sekolah, npsn });
+      if (out.status === "SUCCESS") {
+        tampilkanPesanAuth(out.message || "Akun sekolah berhasil didaftarkan. Silakan login.", "ok");
+        document.getElementById("formDaftarAdmin").reset();
+        document.getElementById("loginUsername").value = username;
+      } else {
+        tampilkanPesanAuth(out.data || "Pendaftaran akun sekolah gagal.", "err");
+      }
+    });
 
     document.getElementById("btnLogout").addEventListener("click", () => {
       sessionStorage.removeItem("admin_session");
-      window.location.href = "/index.html";
+      adminSession = null;
+      window.location.reload();
     });
 
     async function muatDaftarAkun() {
@@ -126,13 +262,13 @@
 
       if (res.status === 401) {
         sessionStorage.removeItem("admin_session");
-        window.location.href = "/index.html";
+        window.location.reload();
         return;
       }
 
       const out = await res.json();
       if (out.status !== "SUCCESS" || !Array.isArray(out.data) || out.data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6">Belum ada akun sekolah terdaftar.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6">Belum ada akun admin sekolah terdaftar.</td></tr>`;
         return;
       }
 
@@ -175,14 +311,12 @@
         if (String(adminSession.role || "").toUpperCase() !== "PUSAT" && adminSession.npsn) {
           document.getElementById("akunNpsn").value = adminSession.npsn;
         }
-        alert("Akun sekolah berhasil ditambahkan.");
+        alert("Akun admin sekolah berhasil disimpan.");
         muatDaftarAkun();
       } else {
-        alert(out.data || "Gagal menambahkan akun sekolah.");
+        alert(out.data || "Gagal menyimpan akun sekolah.");
       }
     });
-
-    muatDaftarAkun();
   </script>
 </body>
 </html>

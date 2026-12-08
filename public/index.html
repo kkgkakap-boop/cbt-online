@@ -3,92 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal CBT Sekolah Mandiri</title>
+  <title>Login Ujian Siswa CBT</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; padding: 16px; color: #0f172a; }
-    .card { width: 100%; max-width: 440px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.28); }
+    .card { width: 100%; max-width: 400px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.28); }
     h1 { margin: 0 0 6px; font-size: 20px; }
     .sub { margin: 0 0 18px; font-size: 13px; color: #475569; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 18px; }
-    .tab-btn { border: 0; background: transparent; padding: 8px 6px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; }
-    .tab-btn.active { background: #1d4ed8; color: #fff; }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .field { margin-bottom: 12px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #1e293b; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b; }
     input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
     input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
-    .btn { width: 100%; padding: 11px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+    .btn { width: 100%; padding: 11px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
     .btn:hover { background: #1e40af; }
     .msg { margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
     .msg.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-    .msg.ok { display: block; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1 id="judulPortal">Portal Ujian CBT</h1>
-    <p class="sub" id="subPortal">Masuk sesuai peran atau daftarkan akun sekolah baru.</p>
+    <h1>Login Peserta Ujian</h1>
+    <p class="sub">Masukkan username dan password yang diberikan oleh admin sekolah.</p>
 
-    <div class="tabs">
-      <button type="button" class="tab-btn active" data-tab="siswa">Login Siswa</button>
-      <button type="button" class="tab-btn" data-tab="admin">Login Admin</button>
-      <button type="button" class="tab-btn" data-tab="daftar">Daftar Sekolah</button>
-    </div>
-
-    <!-- Form Login Siswa -->
-    <form id="formSiswa" class="panel active" autocomplete="off">
+    <form id="formSiswa" autocomplete="off">
       <div class="field">
-        <label for="siswaNpsn">NPSN Sekolah (Opsional)</label>
-        <input id="siswaNpsn" type="text" maxlength="8" placeholder="Contoh: 2052xxxx" />
+        <label for="username">Username</label>
+        <input id="username" type="text" required placeholder="Masukkan username siswa" />
       </div>
       <div class="field">
-        <label for="siswaUsername">Username Peserta</label>
-        <input id="siswaUsername" type="text" required placeholder="Masukkan username siswa" />
+        <label for="password">Password</label>
+        <input id="password" type="password" required placeholder="Masukkan password siswa" />
       </div>
-      <div class="field">
-        <label for="siswaPassword">Password Peserta</label>
-        <input id="siswaPassword" type="password" required placeholder="Masukkan password siswa" />
-      </div>
-      <button type="submit" class="btn">Masuk Ujian Siswa</button>
+      <button type="submit" class="btn">Masuk Ujian</button>
     </form>
 
-    <!-- Form Login Admin -->
-    <form id="formAdmin" class="panel" autocomplete="off">
-      <div class="field">
-        <label for="adminUsername">Username (Email Sekolah)</label>
-        <input id="adminUsername" type="email" required placeholder="admin@sekolah.sch.id" />
-      </div>
-      <div class="field">
-        <label for="adminPassword">Password Admin</label>
-        <input id="adminPassword" type="password" required placeholder="Masukkan password admin" />
-      </div>
-      <button type="submit" class="btn">Masuk Panel Admin</button>
-    </form>
-
-    <!-- Form Daftar Akun Mandiri Sekolah -->
-    <form id="formDaftar" class="panel" autocomplete="off">
-      <div class="field">
-        <label for="regSekolah">Nama Sekolah</label>
-        <input id="regSekolah" type="text" required placeholder="Contoh: UPTD SDN Tobai Timur 1" />
-      </div>
-      <div class="field">
-        <label for="regNpsn">NPSN (8 Digit)</label>
-        <input id="regNpsn" type="text" maxlength="8" required placeholder="Contoh: 2052xxxx" />
-      </div>
-      <div class="field">
-        <label for="regUsername">Username (Email)</label>
-        <input id="regUsername" type="email" required placeholder="sekolah@email.com" />
-      </div>
-      <div class="field">
-        <label for="regPassword">Password (Minimal 6 Karakter)</label>
-        <input id="regPassword" type="password" minlength="6" required placeholder="Buat password kuat" />
-      </div>
-      <button type="submit" class="btn">Daftar Akun Sekolah</button>
-    </form>
-
-    <div id="pesanStatus" class="msg"></div>
+    <div id="pesanError" class="msg"></div>
   </div>
 
   <script>
@@ -101,86 +50,33 @@
         .replace(/'/g, "&#39;");
     }
 
-    function tampilkanPesan(teks, tipe = "err") {
-      const box = document.getElementById("pesanStatus");
-      box.className = `msg ${tipe === "ok" ? "ok" : "err"}`;
+    function tampilkanError(teks) {
+      const box = document.getElementById("pesanError");
+      box.className = "msg err";
       box.innerHTML = escapeHtml(teks);
-    }
-
-    function bersihkanPesan() {
-      const box = document.getElementById("pesanStatus");
-      box.className = "msg";
-      box.textContent = "";
-    }
-
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        bersihkanPesan();
-        const target = btn.getAttribute("data-tab");
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        if (target === "siswa") document.getElementById("formSiswa").classList.add("active");
-        if (target === "admin") document.getElementById("formAdmin").classList.add("active");
-        if (target === "daftar") document.getElementById("formDaftar").classList.add("active");
-      });
-    });
-
-    async function postAuth(payload) {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      return res.json();
     }
 
     document.getElementById("formSiswa").addEventListener("submit", async (e) => {
       e.preventDefault();
-      bersihkanPesan();
-      const npsn = document.getElementById("siswaNpsn").value.trim();
-      const username = document.getElementById("siswaUsername").value.trim();
-      const password = document.getElementById("siswaPassword").value;
+      const box = document.getElementById("pesanError");
+      box.className = "msg";
+      box.textContent = "";
 
-      const out = await postAuth({ action: "login_siswa", npsn, username, password });
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login_siswa", username, password })
+      });
+
+      const out = await res.json();
       if (out.status === "SUCCESS") {
         sessionStorage.setItem("student_session", JSON.stringify({ ...out.data, authToken: out.authToken }));
         window.location.href = "/konfirmasi.html";
       } else {
-        tampilkanPesan(out.data || "Login siswa gagal.", "err");
-      }
-    });
-
-    document.getElementById("formAdmin").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      bersihkanPesan();
-      const username = document.getElementById("adminUsername").value.trim();
-      const password = document.getElementById("adminPassword").value;
-
-      const out = await postAuth({ action: "login_admin", username, password });
-      if (out.status === "SUCCESS") {
-        sessionStorage.setItem("admin_session", JSON.stringify({ ...out.data, authToken: out.authToken }));
-        window.location.href = "/admin.html";
-      } else {
-        tampilkanPesan(out.data || "Login admin gagal.", "err");
-      }
-    });
-
-    document.getElementById("formDaftar").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      bersihkanPesan();
-      const sekolah = document.getElementById("regSekolah").value.trim();
-      const npsn = document.getElementById("regNpsn").value.trim();
-      const username = document.getElementById("regUsername").value.trim();
-      const password = document.getElementById("regPassword").value;
-
-      const out = await postAuth({ action: "register_sekolah", sekolah, npsn, username, password });
-      if (out.status === "SUCCESS") {
-        tampilkanPesan(out.message || "Akun sekolah berhasil dibuat.", "ok");
-        document.getElementById("formDaftar").reset();
-        document.getElementById("adminUsername").value = username;
-      } else {
-        tampilkanPesan(out.data || "Pendaftaran akun sekolah gagal.", "err");
+        tampilkanError(out.data || "Username atau Password Salah!");
       }
     });
   </script>
