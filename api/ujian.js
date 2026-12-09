@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import bcrypt from "bcryptjs";
 import { verifyToken, getBearerOrHeaderToken } from "./_authHelper.js";
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -1386,6 +1387,7 @@ export default async function handler(req, res) {
       const filtered = (data || []).filter((h) => isPusat || isSameSchool(h.sekolah, adminSekolah));
 
       const mapped = filtered.map((h) => ({
+        id: h.id,
         waktu: h.waktu_selesai ? new Date(h.waktu_selesai).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "-",
         sekolah: h.sekolah || "-",
         nama: h.nama || "-",
@@ -1405,6 +1407,262 @@ export default async function handler(req, res) {
       const { data, error } = await supabase.from("admin_users").select("*").order("id", { ascending: true });
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
       return res.status(200).json(data || []);
+    }
+
+
+    if (action === "importAdminUsersBatch") {
+      if (!scope.isAdmin || !isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
+      }
+      const rows = Array.isArray(req.body?.admins) ? req.body.admins : [];
+      if (rows.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Data CSV akun admin kosong." });
+      }
+
+      const { data: existingRows } = await supabase.from("admin_users").select("id, username, sekolah, npsn");
+      const byUsername = new Map();
+      const bySekolah = new Map();
+      const byNpsn = new Map();
+
+      (existingRows || []).forEach((r) => {
+        if (r.username) byUsername.set(String(r.username).trim().toLowerCase(), r);
+        if (r.sekolah) bySekolah.set(String(r.sekolah).trim().toLowerCase(), r);
+        if (r.npsn) byNpsn.set(String(r.npsn).trim(), r);
+      });
+
+      let insertedCount = 0;
+      let updatedCount = 0;
+      const errors = [];
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i] || {};
+        const username = String(r.username || "").trim();
+        const passwordRaw = String(r.password || "").trim();
+        const namaAdmin = String(r.nama_admin || r.nama || "").trim() || username;
+        const roleRaw = String(r.role || "SEKOLAH").trim().toUpperCase();
+        const role = roleRaw === "PUSAT" ? "PUSAT" : "SEKOLAH";
+        const sekolah = String(r.sekolah || r.nama_sekolah || "").trim();
+        const npsn = String(r.npsn || "").replace(/\D/g, "").trim();
+
+        if (!username) {
+          errors.push(`Baris ${i + 1}: Username kosong.`);
+          continue;
+        }
+        if (role === "SEKOLAH" && (!sekolah || npsn.length !== 8)) {
+          errors.push(`Baris ${i + 1} (${username}): Role SEKOLAH wajib memiliki Nama Sekolah dan NPSN 8 digit.`);
+          continue;
+        }
+
+        const existing = byUsername.get(username.toLowerCase());
+        if (existing) {
+          const updPayload = {
+            nama_admin: namaAdmin,
+            role,
+            sekolah: sekolah || existing.sekolah || null,
+            npsn: npsn || existing.npsn || null,
+            can_upload_soal: role === "PUSAT",
+            can_manage_siswa: true,
+            can_reset_siswa: true,
+            can_export_nilai: true
+          };
+          if (passwordRaw) {
+            updPayload.password = /^\$2[aby]\$\d{2}\$/.test(passwordRaw)
+              ? passwordRaw
+              : await bcrypt.hash(passwordRaw, 10);
+          }
+          const { error: uErr } = await supabase.from("admin_users").update(updPayload).eq("id", existing.id);
+          if (uErr) errors.push(`Baris ${i + 1} (${username}): ${uErr.message}`);
+          else updatedCount++;
+        } else {
+          if (!passwordRaw || passwordRaw.length < 4) {
+            errors.push(`Baris ${i + 1} (${username}): Password minimal 4 karakter.`);
+            continue;
+          }
+          if (role === "SEKOLAH" && bySekolah.has(sekolah.toLowerCase())) {
+            errors.push(`Baris ${i + 1} (${username}): Sekolah "${sekolah}" sudah terdaftar pada akun lain.`);
+            continue;
+          }
+          if (role === "SEKOLAH" && byNpsn.has(npsn)) {
+            errors.push(`Baris ${i + 1} (${username}): NPSN "${npsn}" sudah terdaftar pada akun lain.`);
+            continue;
+          }
+
+          const passwordHash = /^\$2[aby]\$\d{2}\$/.test(passwordRaw)
+            ? passwordRaw
+            : await bcrypt.hash(passwordRaw, 10);
+
+          const { data: created, error: iErr } = await supabase
+            .from("admin_users")
+            .insert({
+              username,
+              password: passwordHash,
+              nama_admin: namaAdmin,
+              role,
+              sekolah: sekolah || (role === "PUSAT" ? "Administrator Pusat" : ""),
+              npsn: npsn || null,
+              can_upload_soal: role === "PUSAT",
+              can_manage_siswa: true,
+              can_reset_siswa: true,
+              can_export_nilai: true
+            })
+            .select("id, username, sekolah, npsn")
+            .single();
+
+          if (iErr) {
+            errors.push(`Baris ${i + 1} (${username}): ${iErr.message}`);
+          } else {
+            insertedCount++;
+            byUsername.set(username.toLowerCase(), created);
+            if (created.sekolah) bySekolah.set(created.sekolah.toLowerCase(), created);
+            if (created.npsn) byNpsn.set(created.npsn, created);
+          }
+        }
+      }
+
+      return res.status(200).json({ status: "SUCCESS", insertedCount, updatedCount, errors });
+    }
+
+    if (action === "hapusAdminUsersBatch") {
+      if (!scope.isAdmin || !isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
+      }
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+      if (ids.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 akun admin untuk dihapus." });
+      }
+      const selfId = Number(tokenPayload?.id || 0);
+      const safeIds = ids.filter((id) => id !== selfId);
+      if (safeIds.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Akun admin yang sedang Anda gunakan tidak dapat dihapus." });
+      }
+
+      const { error } = await supabase.from("admin_users").delete().in("id", safeIds);
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+      return res.status(200).json({ status: "SUCCESS", deletedCount: safeIds.length });
+    }
+
+    if (action === "hapusSiswaBatch") {
+      if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
+      if (!isPusat && !perms.canManageSiswa) {
+        return res.status(403).json({ status: "ERROR", error: "Tidak memiliki hak hapus siswa." });
+      }
+      const ids = Array.isArray(req.body?.studentIds) ? req.body.studentIds.map(String).filter(Boolean) : [];
+      if (ids.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 peserta untuk dihapus." });
+      }
+
+      let targetIds = ids;
+      if (!isPusat && adminSekolah) {
+        const { data: ownedRows } = await supabase.from("siswa").select("student_id, sekolah").in("student_id", ids);
+        targetIds = (ownedRows || [])
+          .filter((r) => isSameSchool(r.sekolah, adminSekolah))
+          .map((r) => String(r.student_id));
+      }
+
+      if (targetIds.length === 0) {
+        return res.status(403).json({ status: "ERROR", error: "Tidak ada peserta yang berhak dihapus." });
+      }
+
+      await supabase.from("kelompok_tes_peserta").delete().in("student_id", targetIds);
+      await supabase.from("sesi_ujian_peserta").delete().in("student_id", targetIds);
+
+      const { error } = await supabase.from("siswa").delete().in("student_id", targetIds);
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+      return res.status(200).json({ status: "SUCCESS", deletedCount: targetIds.length });
+    }
+
+    if (action === "hapusBankSoalBatch") {
+      if (!scope.isAdmin || !isPusat) {
+        return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
+      }
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+      const deleteAllFiltered = Boolean(req.body?.deleteAllFiltered);
+      const kelas = String(req.body?.kelas || "").trim();
+      const mapel = String(req.body?.mapel || "").trim();
+      const paket = String(req.body?.paket || "").trim();
+
+      if (ids.length > 0) {
+        const { error } = await supabase.from("bank_soal").delete().in("id", ids);
+        if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+        return res.status(200).json({ status: "SUCCESS", deletedCount: ids.length });
+      }
+
+      if (deleteAllFiltered) {
+        let q = supabase.from("bank_soal").delete();
+        if (kelas) q = q.eq("kelas", kelas);
+        if (mapel) q = q.eq("mapel", mapel);
+        if (paket) q = q.eq("paket_soal", paket);
+        if (!kelas && !mapel && !paket) {
+          q = q.neq("id", 0);
+        }
+        const { error } = await q;
+        if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+        return res.status(200).json({ status: "SUCCESS" });
+      }
+
+      return res.status(400).json({ status: "ERROR", error: "Pilih soal yang akan dihapus terlebih dahulu." });
+    }
+
+    if (action === "hapusHasilUjianBatch") {
+      if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
+      const deleteAllFiltered = Boolean(req.body?.deleteAllFiltered);
+
+      if (ids.length > 0) {
+        let q = supabase.from("hasil_ujian").delete().in("id", ids);
+        if (!isPusat && adminSekolah) q = q.ilike("sekolah", `%${adminSekolah}%`);
+        const { error } = await q;
+        if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+        return res.status(200).json({ status: "SUCCESS", deletedCount: ids.length });
+      }
+
+      if (deleteAllFiltered) {
+        let q = supabase.from("hasil_ujian").delete();
+        if (!isPusat && adminSekolah) {
+          q = q.ilike("sekolah", `%${adminSekolah}%`);
+        } else {
+          q = q.neq("id", 0);
+        }
+        const { error } = await q;
+        if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+        return res.status(200).json({ status: "SUCCESS" });
+      }
+
+      return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 data hasil ujian." });
+    }
+
+    if (action === "resetStatusPesertaBatch") {
+      if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
+      const studentIds = Array.isArray(req.body?.studentIds) ? req.body.studentIds.map(String).filter(Boolean) : [];
+      const clearHasil = Boolean(req.body?.clearHasil);
+
+      if (studentIds.length === 0) {
+        return res.status(400).json({ status: "ERROR", error: "Centang minimal 1 peserta terlebih dahulu." });
+      }
+
+      const { data: siswaRows } = await supabase
+        .from("siswa")
+        .select("student_id, username, nama, sekolah")
+        .in("student_id", studentIds);
+
+      const allowedRows = (siswaRows || []).filter((s) => isPusat || isSameSchool(s.sekolah, adminSekolah));
+      const allowedIds = allowedRows.map((s) => String(s.student_id));
+      const allowedUsernames = allowedRows.map((s) => String(s.username)).filter(Boolean);
+
+      if (allowedIds.length === 0) {
+        return res.status(403).json({ status: "ERROR", error: "Tidak ada peserta yang berhak direset." });
+      }
+
+      await supabase.from("siswa").update({ is_online: false }).in("student_id", allowedIds);
+
+      if (clearHasil) {
+        await supabase.from("hasil_ujian").delete().in("student_id", allowedIds);
+        if (allowedUsernames.length > 0) {
+          await supabase.from("hasil_ujian").delete().in("username", allowedUsernames);
+        }
+      }
+
+      return res.status(200).json({ status: "SUCCESS", count: allowedIds.length });
     }
 
     return res.status(400).json({ status: "ERROR", error: "Action tidak dikenali." });
