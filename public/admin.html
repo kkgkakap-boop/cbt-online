@@ -98,9 +98,87 @@
     .sidebar.show { transform: translateX(0); }
     .topbar, .content-wrapper { margin-left: 0; }
   }
+
+  /* Layar Login Admin & Daftar Admin Sekolah */
+  .admin-auth-overlay {
+    position: fixed; inset: 0; z-index: 2000;
+    background: linear-gradient(135deg, #0a2b57 0%, #0f3d7a 100%);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .admin-auth-card {
+    width: 100%; max-width: 440px; background: #fff; border-radius: 14px;
+    padding: 26px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+  }
+  .auth-tab-bar {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 18px;
+  }
+  .auth-tab-btn {
+    border: 0; background: transparent; padding: 8px 10px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; color: #475569; cursor: pointer;
+  }
+  .auth-tab-btn.active { background: #0f3d7a; color: #fff; }
+
 </style>
 </head>
 <body>
+
+<!-- LAYAR LOGIN ADMIN & DAFTAR ADMIN SEKOLAH -->
+<div id="adminAuthOverlay" class="admin-auth-overlay" style="display:none;">
+  <div class="admin-auth-card">
+    <div class="d-flex align-items-center mb-3">
+      <img src="https://pusmendik.kemendikdasmen.go.id/tka/images/logo-kemdikbud-71x72.png" style="height:38px;" class="mr-2" alt="Logo">
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#0f3d7a;line-height:1.15;">PANEL ADMIN ANBK / TKA</div>
+        <small class="text-muted">Login Admin atau Daftar Akun Sekolah Mandiri</small>
+      </div>
+    </div>
+
+    <div class="auth-tab-bar">
+      <button type="button" class="auth-tab-btn active" data-auth-tab="login" onclick="switchAdminAuthTab('login', this)">Login Admin</button>
+      <button type="button" class="auth-tab-btn" data-auth-tab="daftar" onclick="switchAdminAuthTab('daftar', this)">Daftar Admin Sekolah</button>
+    </div>
+
+    <form id="formLoginAdmin" onsubmit="submitLoginAdmin(event)" autocomplete="off">
+      <div class="form-group mb-2">
+        <label class="small font-weight-bold mb-1">Username</label>
+        <input type="text" class="form-control form-control-sm" id="loginAdminUsername" required placeholder="Contoh: adminpusat atau admin_tobai1">
+      </div>
+      <div class="form-group mb-3">
+        <label class="small font-weight-bold mb-1">Password</label>
+        <input type="password" class="form-control form-control-sm" id="loginAdminPassword" required placeholder="Masukkan password">
+      </div>
+      <button type="submit" id="btnLoginAdmin" class="btn btn-primary btn-sm btn-block font-weight-bold py-2">
+        <i class="fa fa-sign-in-alt mr-1"></i> Masuk Panel Admin
+      </button>
+    </form>
+
+    <form id="formDaftarAdminSekolah" onsubmit="submitDaftarAdminSekolah(event)" style="display:none;" autocomplete="off">
+      <div class="form-group mb-2">
+        <label class="small font-weight-bold mb-1">Username</label>
+        <input type="text" class="form-control form-control-sm" id="regAdminUsername" required placeholder="Contoh: admin_tobai11">
+      </div>
+      <div class="form-group mb-2">
+        <label class="small font-weight-bold mb-1">Password</label>
+        <input type="password" class="form-control form-control-sm" id="regAdminPassword" minlength="4" required placeholder="Minimal 4 karakter">
+      </div>
+      <div class="form-group mb-2">
+        <label class="small font-weight-bold mb-1">Nama Sekolah</label>
+        <input type="text" class="form-control form-control-sm" id="regAdminSekolah" required placeholder="Contoh: UPTD SDN TOBAI TIMUR 11">
+      </div>
+      <div class="form-group mb-3">
+        <label class="small font-weight-bold mb-1">NPSN (8 Digit)</label>
+        <input type="text" class="form-control form-control-sm" id="regAdminNpsn" maxlength="8" pattern="\d{8}" required placeholder="Contoh: 20521234">
+      </div>
+      <button type="submit" id="btnDaftarAdmin" class="btn btn-success btn-sm btn-block font-weight-bold py-2">
+        <i class="fa fa-user-plus mr-1"></i> Daftar Akun Sekolah
+      </button>
+    </form>
+
+    <div id="adminAuthAlert" class="alert mt-3 mb-0 py-2 px-3 small" style="display:none;"></div>
+  </div>
+</div>
+
 
 <div class="sidebar" id="sidebar">
   <div class="brand">
@@ -674,6 +752,7 @@
                 <th>Nama Admin</th>
                 <th>Role</th>
                 <th>Sekolah</th>
+                <th>NPSN</th>
               </tr>
             </thead>
             <tbody id="tbodyAdminUsers"></tbody>
@@ -685,7 +764,34 @@
 </div>
 
 <script>
-const adminSession = JSON.parse(sessionStorage.getItem("admin_session") || localStorage.getItem("admin_session") || '{"role":"SEKOLAH","username":"admin_sekolah","sekolah":"UPTD SDN Tobai Timur 1"}');
+let adminSession = null;
+try {
+  adminSession = JSON.parse(sessionStorage.getItem("admin_session") || "null");
+} catch {
+  adminSession = null;
+}
+
+// Sisipkan Authorization Bearer token secara otomatis ke semua request /api/ujian
+const _origFetch = window.fetch.bind(window);
+window.fetch = function(input, init = {}) {
+  const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+  if (urlStr.includes("/api/ujian") && adminSession && adminSession.authToken) {
+    const nextInit = { ...init };
+    nextInit.headers = {
+      ...(init.headers || {}),
+      "Authorization": `Bearer ${adminSession.authToken}`
+    };
+    return _origFetch(input, nextInit).then((resp) => {
+      if (resp.status === 401) {
+        sessionStorage.removeItem("admin_session");
+        localStorage.removeItem("admin_session");
+        showAdminAuthOverlay("Sesi berakhir, silakan login ulang.", "danger");
+      }
+      return resp;
+    });
+  }
+  return _origFetch(input, init);
+};
 
 let ALL_SISWA = [];
 let KELOMPOK_LIST = [];
@@ -753,10 +859,110 @@ function apiUrl(action, extraParams = {}) {
   return `/api/ujian?${params.toString()}`;
 }
 
+function showAdminAuthOverlay(msg = "", type = "danger") {
+  $("#adminAuthOverlay").css("display", "flex");
+  if (msg) {
+    $("#adminAuthAlert")
+      .removeClass("alert-danger alert-success")
+      .addClass(type === "success" ? "alert-success" : "alert-danger")
+      .text(msg)
+      .show();
+  } else {
+    $("#adminAuthAlert").hide();
+  }
+}
+
+function switchAdminAuthTab(tab, el) {
+  $(".auth-tab-btn").removeClass("active");
+  if (el) $(el).addClass("active");
+  $("#adminAuthAlert").hide();
+  if (tab === "daftar") {
+    $("#formLoginAdmin").hide();
+    $("#formDaftarAdminSekolah").show();
+  } else {
+    $("#formDaftarAdminSekolah").hide();
+    $("#formLoginAdmin").show();
+  }
+}
+
+function submitLoginAdmin(e) {
+  e.preventDefault();
+  const btn = $("#btnLoginAdmin");
+  const username = ($("#loginAdminUsername").val() || "").trim();
+  const password = $("#loginAdminPassword").val() || "";
+  btn.prop("disabled", true);
+  $("#adminAuthAlert").hide();
+
+  _origFetch("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "login_admin", username, password })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (res.status === "SUCCESS" && res.authToken) {
+        adminSession = { ...res.data, authToken: res.authToken };
+        sessionStorage.setItem("admin_session", JSON.stringify(adminSession));
+        $("#adminAuthOverlay").hide();
+        initAdminWorkspace();
+      } else {
+        showAdminAuthOverlay(res.data || "Username atau Password Salah!", "danger");
+      }
+    })
+    .catch(err => {
+      showAdminAuthOverlay(err.message || "Gagal menghubungi server.", "danger");
+    })
+    .finally(() => {
+      btn.prop("disabled", false);
+    });
+}
+
+function submitDaftarAdminSekolah(e) {
+  e.preventDefault();
+  const btn = $("#btnDaftarAdmin");
+  const username = ($("#regAdminUsername").val() || "").trim();
+  const password = $("#regAdminPassword").val() || "";
+  const sekolah = ($("#regAdminSekolah").val() || "").trim();
+  const npsn = ($("#regAdminNpsn").val() || "").trim();
+
+  btn.prop("disabled", true);
+  $("#adminAuthAlert").hide();
+
+  _origFetch("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "register_sekolah",
+      username,
+      password,
+      sekolah,
+      npsn
+    })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (res.status === "SUCCESS") {
+        $("#formDaftarAdminSekolah")[0].reset();
+        $("#loginAdminUsername").val(username);
+        switchAdminAuthTab("login", $(".auth-tab-btn[data-auth-tab='login']")[0]);
+        showAdminAuthOverlay(res.message || "Akun admin sekolah berhasil didaftarkan. Silakan login.", "success");
+      } else {
+        showAdminAuthOverlay(res.data || "Pendaftaran ditolak.", "danger");
+      }
+    })
+    .catch(err => {
+      showAdminAuthOverlay(err.message || "Gagal menghubungi server.", "danger");
+    })
+    .finally(() => {
+      btn.prop("disabled", false);
+    });
+}
+
 function logoutAdmin() {
   sessionStorage.removeItem("admin_session");
   localStorage.removeItem("admin_session");
-  window.location.href = "/index.html";
+  adminSession = null;
+  window.location.reload();
 }
 
 function renderDynamicTableHeaders() {
@@ -1868,22 +2074,35 @@ function loadAdminUsers() {
           <td>${escapeHtml(a.nama_admin || "-")}</td>
           <td>${escapeHtml(a.role)}</td>
           <td>${escapeHtml(a.sekolah || "-")}</td>
+          <td>${escapeHtml(a.npsn || "-")}</td>
         </tr>`).join(""));
     });
 }
 
-$(document).ready(function () {
+function initAdminWorkspace() {
   if (!isAdminPusat()) {
     $(".menu-pusat-only").hide();
     $("#sidebarRoleLabel").text("ADMIN SEKOLAH");
-    $("#adminIdentityText").text(`${adminSession.nama_admin || adminSession.username} • ${adminSession.sekolah || ""}`);
+    const npsnInfo = adminSession.npsn ? ` (NPSN: ${adminSession.npsn})` : "";
+    $("#adminIdentityText").text(`${adminSession.nama_admin || adminSession.username} • ${adminSession.sekolah || ""}${npsnInfo}`);
   } else {
+    $(".menu-pusat-only").show();
     $("#sidebarRoleLabel").text("ADMIN PUSAT");
     $("#adminIdentityText").text(`${adminSession.nama_admin || adminSession.username} • PUSAT`);
   }
 
   renderDynamicTableHeaders();
   loadDashboard();
+}
+
+$(document).ready(function () {
+  localStorage.removeItem("admin_session");
+  if (!adminSession || !adminSession.authToken) {
+    showAdminAuthOverlay();
+    return;
+  }
+  $("#adminAuthOverlay").hide();
+  initAdminWorkspace();
 });
 </script>
 </body>
