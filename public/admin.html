@@ -8,7 +8,7 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: #f8fafc; color: #0f172a; }
     .auth-wrap { min-height: 100vh; display: grid; place-items: center; background: #0f172a; padding: 16px; }
-    .auth-card { width: 100%; max-width: 430px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.3); }
+    .auth-card { width: 100%; max-width: 440px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.3); }
     .auth-card h1 { margin: 0 0 6px; font-size: 20px; }
     .auth-card p { margin: 0 0 16px; font-size: 13px; color: #475569; }
     .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 16px; }
@@ -21,7 +21,8 @@
     input { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
     input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
     .btn { width: 100%; padding: 10px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
-    .btn:hover { background: #1e40af; }
+    .btn:hover:not(:disabled) { background: #1e40af; }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .msg { margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
     .msg.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .msg.ok { display: block; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
@@ -30,7 +31,7 @@
     header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .meta { font-size: 13px; color: #cbd5e1; }
     .btn-logout { background: #dc2626; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    main { max-width: 1060px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
     h2 { margin: 0 0 14px; font-size: 17px; }
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
@@ -46,7 +47,7 @@
   <div id="layarAuthAdmin" class="auth-wrap">
     <div class="auth-card">
       <h1>Portal Admin Sekolah</h1>
-      <p>Login admin atau daftarkan akun sekolah mandiri.</p>
+      <p>Login admin pusat/sekolah atau daftarkan akun admin sekolah mandiri.</p>
 
       <div class="tabs">
         <button type="button" class="tab-btn active" data-tab="login">Login Admin</button>
@@ -55,41 +56,41 @@
 
       <form id="formLoginAdmin" class="panel active" autocomplete="off">
         <div class="field">
-          <label for="loginUsername">Username (Email)</label>
-          <input id="loginUsername" type="email" required placeholder="admin@sekolah.sch.id" />
+          <label for="loginUsername">Username</label>
+          <input id="loginUsername" type="text" required placeholder="Contoh: adminpusat atau admin_tobai1" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
           <input id="loginPassword" type="password" required placeholder="Masukkan password" />
         </div>
-        <button type="submit" class="btn">Masuk Admin</button>
+        <button type="submit" id="btnSubmitLogin" class="btn">Masuk Admin</button>
       </form>
 
       <form id="formDaftarAdmin" class="panel" autocomplete="off">
         <div class="field">
-          <label for="regUsername">Username (Email)</label>
-          <input id="regUsername" type="email" required placeholder="sekolah@email.com" />
+          <label for="regUsername">Username</label>
+          <input id="regUsername" type="text" required placeholder="Contoh: admin_tobai11 atau sekolah@email.com" />
         </div>
         <div class="field">
           <label for="regPassword">Password</label>
-          <input id="regPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" />
+          <input id="regPassword" type="password" minlength="4" required placeholder="Minimal 4 karakter" />
         </div>
         <div class="field">
-          <label for="regSekolah">Sekolah</label>
-          <input id="regSekolah" type="text" required placeholder="Nama sekolah" />
+          <label for="regSekolah">Nama Sekolah</label>
+          <input id="regSekolah" type="text" required placeholder="Contoh: UPTD SDN TOBAI TIMUR 11" />
         </div>
         <div class="field">
           <label for="regNpsn">NPSN (8 Digit)</label>
-          <input id="regNpsn" type="text" maxlength="8" required placeholder="2052xxxx" />
+          <input id="regNpsn" type="text" maxlength="8" pattern="\d{8}" required placeholder="Contoh: 20521234" />
         </div>
-        <button type="submit" class="btn">Daftar Akun Sekolah</button>
+        <button type="submit" id="btnSubmitDaftar" class="btn">Daftar Akun Sekolah</button>
       </form>
 
       <div id="pesanAuth" class="msg"></div>
     </div>
   </div>
 
-  <!-- Dashboard Admin Sekolah Setelah Login -->
+  <!-- Dashboard Admin Setelah Login -->
   <div id="panelAdmin">
     <header>
       <div>
@@ -105,23 +106,23 @@
         <form id="formTambahAkun" autocomplete="off">
           <div class="grid-4">
             <div>
-              <label for="akunUsername">Username (Email)</label>
-              <input id="akunUsername" type="email" required placeholder="admin@sekolah.sch.id" />
+              <label for="akunUsername">Username</label>
+              <input id="akunUsername" type="text" required placeholder="admin_tobai11" />
             </div>
             <div>
               <label for="akunPassword">Password</label>
-              <input id="akunPassword" type="password" minlength="6" required placeholder="Min. 6 karakter" />
+              <input id="akunPassword" type="password" minlength="4" required placeholder="Min. 4 karakter" />
             </div>
             <div>
-              <label for="akunSekolah">Sekolah</label>
+              <label for="akunSekolah">Nama Sekolah</label>
               <input id="akunSekolah" type="text" required placeholder="Nama sekolah" />
             </div>
             <div>
               <label for="akunNpsn">NPSN (8 Digit)</label>
-              <input id="akunNpsn" type="text" maxlength="8" required placeholder="2052xxxx" />
+              <input id="akunNpsn" type="text" maxlength="8" pattern="\d{8}" required placeholder="20521234" />
             </div>
           </div>
-          <button type="submit" class="btn btn-sm">Simpan Akun Sekolah</button>
+          <button type="submit" id="btnSimpanAkun" class="btn btn-sm">Simpan Akun Sekolah</button>
         </form>
       </section>
 
@@ -131,7 +132,8 @@
           <thead>
             <tr>
               <th>No</th>
-              <th>Username (Email)</th>
+              <th>Username</th>
+              <th>Nama Admin</th>
               <th>Sekolah</th>
               <th>NPSN</th>
               <th>Role</th>
@@ -139,7 +141,7 @@
             </tr>
           </thead>
           <tbody id="tbodyAkun">
-            <tr><td colspan="6">Memuat daftar akun...</td></tr>
+            <tr><td colspan="7">Memuat daftar akun...</td></tr>
           </tbody>
         </table>
       </section>
@@ -162,12 +164,15 @@
       box.innerHTML = escapeHtml(teks);
     }
 
+    function bersihkanPesanAuth() {
+      const box = document.getElementById("pesanAuth");
+      box.className = "msg";
+      box.textContent = "";
+    }
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const box = document.getElementById("pesanAuth");
-        box.className = "msg";
-        box.textContent = "";
-
+        bersihkanPesanAuth();
         const tab = btn.getAttribute("data-tab");
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
@@ -183,7 +188,12 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      return res.json();
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { status: "ERROR", data: text || "Respons server tidak valid." };
+      }
     }
 
     let adminSession = null;
@@ -197,15 +207,9 @@
       document.getElementById("layarAuthAdmin").style.display = "none";
       document.getElementById("panelAdmin").style.display = "block";
       document.getElementById("infoSekolah").textContent =
-        `${escapeHtml(adminSession.sekolah || "Sekolah")} (NPSN: ${escapeHtml(adminSession.npsn || "-")})`;
+        `${escapeHtml(adminSession.sekolah || "Administrator Pusat")}${adminSession.npsn ? ` (NPSN: ${escapeHtml(adminSession.npsn)})` : ""}`;
       document.getElementById("infoAkun").textContent =
         `Login: ${escapeHtml(adminSession.username || "")} • Role: ${escapeHtml(adminSession.role || "SEKOLAH")}`;
-
-      if (String(adminSession.role || "").toUpperCase() !== "PUSAT" && adminSession.npsn) {
-        const npsnInput = document.getElementById("akunNpsn");
-        npsnInput.value = adminSession.npsn;
-        npsnInput.readOnly = true;
-      }
 
       muatDaftarAkun();
     }
@@ -216,33 +220,64 @@
 
     document.getElementById("formLoginAdmin").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const username = document.getElementById("loginUsername").value.trim();
-      const password = document.getElementById("loginPassword").value;
+      bersihkanPesanAuth();
+      const btn = document.getElementById("btnSubmitLogin");
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
 
-      const out = await postAuth({ action: "login_admin", username, password });
-      if (out.status === "SUCCESS") {
-        adminSession = { ...out.data, authToken: out.authToken };
-        sessionStorage.setItem("admin_session", JSON.stringify(adminSession));
-        tampilkanDashboardAdmin();
-      } else {
-        tampilkanPesanAuth(out.data || "Username atau Password Salah!", "err");
+      try {
+        const username = document.getElementById("loginUsername").value.trim();
+        const password = document.getElementById("loginPassword").value;
+        const out = await postAuth({ action: "login_admin", username, password });
+
+        if (out.status === "SUCCESS") {
+          adminSession = { ...out.data, authToken: out.authToken };
+          sessionStorage.setItem("admin_session", JSON.stringify(adminSession));
+          tampilkanDashboardAdmin();
+        } else {
+          tampilkanPesanAuth(out.data || "Username atau Password Salah!", "err");
+        }
+      } catch (err) {
+        tampilkanPesanAuth(err.message || "Gagal menghubungi server.", "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk Admin";
       }
     });
 
     document.getElementById("formDaftarAdmin").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const username = document.getElementById("regUsername").value.trim();
-      const password = document.getElementById("regPassword").value;
-      const sekolah = document.getElementById("regSekolah").value.trim();
-      const npsn = document.getElementById("regNpsn").value.trim();
+      bersihkanPesanAuth();
+      const btn = document.getElementById("btnSubmitDaftar");
+      btn.disabled = true;
+      btn.textContent = "Mendaftarkan...";
 
-      const out = await postAuth({ action: "register_sekolah", username, password, sekolah, npsn });
-      if (out.status === "SUCCESS") {
-        tampilkanPesanAuth(out.message || "Akun sekolah berhasil didaftarkan. Silakan login.", "ok");
-        document.getElementById("formDaftarAdmin").reset();
-        document.getElementById("loginUsername").value = username;
-      } else {
-        tampilkanPesanAuth(out.data || "Pendaftaran akun sekolah gagal.", "err");
+      try {
+        const username = document.getElementById("regUsername").value.trim();
+        const password = document.getElementById("regPassword").value;
+        const sekolah = document.getElementById("regSekolah").value.trim();
+        const npsn = document.getElementById("regNpsn").value.trim();
+
+        const out = await postAuth({
+          action: "register_sekolah",
+          username,
+          password,
+          sekolah,
+          npsn
+        });
+
+        if (out.status === "SUCCESS") {
+          tampilkanPesanAuth(out.message || "Akun admin sekolah berhasil didaftarkan.", "ok");
+          document.getElementById("formDaftarAdmin").reset();
+          document.getElementById("loginUsername").value = username;
+        } else {
+          tampilkanPesanAuth(out.data || "Pendaftaran ditolak.", "err");
+        }
+      } catch (err) {
+        tampilkanPesanAuth(err.message || "Gagal menghubungi server.", "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Daftar Akun Sekolah";
       }
     });
 
@@ -268,7 +303,7 @@
 
       const out = await res.json();
       if (out.status !== "SUCCESS" || !Array.isArray(out.data) || out.data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6">Belum ada akun admin sekolah terdaftar.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7">Belum ada akun admin sekolah terdaftar.</td></tr>`;
         return;
       }
 
@@ -277,10 +312,11 @@
           <tr>
             <td>${idx + 1}</td>
             <td>${escapeHtml(item.username)}</td>
-            <td>${escapeHtml(item.sekolah)}</td>
-            <td>${escapeHtml(item.npsn)}</td>
-            <td>${escapeHtml(item.role)}</td>
-            <td><span class="badge">${item.is_active === false ? "Nonaktif" : "Aktif"}</span></td>
+            <td>${escapeHtml(item.nama_admin || "-")}</td>
+            <td>${escapeHtml(item.sekolah || "-")}</td>
+            <td>${escapeHtml(item.npsn || "-")}</td>
+            <td>${escapeHtml(item.role || "SEKOLAH")}</td>
+            <td><span class="badge">Aktif</span></td>
           </tr>
         `)
         .join("");
@@ -288,33 +324,41 @@
 
     document.getElementById("formTambahAkun").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const payload = {
-        action: "createAdminUser",
-        username: document.getElementById("akunUsername").value.trim(),
-        password: document.getElementById("akunPassword").value,
-        sekolah: document.getElementById("akunSekolah").value.trim(),
-        npsn: document.getElementById("akunNpsn").value.trim()
-      };
+      const btn = document.getElementById("btnSimpanAkun");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
 
-      const res = await fetch("/api/ujian", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${adminSession.authToken}`
-        },
-        body: JSON.stringify(payload)
-      });
+      try {
+        const payload = {
+          action: "createAdminUser",
+          username: document.getElementById("akunUsername").value.trim(),
+          password: document.getElementById("akunPassword").value,
+          sekolah: document.getElementById("akunSekolah").value.trim(),
+          npsn: document.getElementById("akunNpsn").value.trim()
+        };
 
-      const out = await res.json();
-      if (out.status === "SUCCESS") {
-        document.getElementById("formTambahAkun").reset();
-        if (String(adminSession.role || "").toUpperCase() !== "PUSAT" && adminSession.npsn) {
-          document.getElementById("akunNpsn").value = adminSession.npsn;
+        const res = await fetch("/api/ujian", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${adminSession.authToken}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const out = await res.json();
+        if (out.status === "SUCCESS") {
+          document.getElementById("formTambahAkun").reset();
+          alert("Akun admin sekolah berhasil disimpan.");
+          muatDaftarAkun();
+        } else {
+          alert(out.data || "Pendaftaran ditolak.");
         }
-        alert("Akun admin sekolah berhasil disimpan.");
-        muatDaftarAkun();
-      } else {
-        alert(out.data || "Gagal menyimpan akun sekolah.");
+      } catch (err) {
+        alert(err.message || "Gagal menyimpan akun.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan Akun Sekolah";
       }
     });
   </script>
