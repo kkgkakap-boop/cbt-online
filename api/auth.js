@@ -1,31 +1,42 @@
-const { createClient } = require("@supabase/supabase-js");
-const bcrypt = require("bcryptjs");
-const { signToken } = require("./_authHelper");
+import { createClient } from "@supabase/supabase-js";
+import bcrypt from "bcryptjs";
+import { signToken } from "./_authHelper.js";
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-function getSupabase() {
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur.");
+const supabase = supabaseUrl && supabaseKey
+  ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } })
+  : null;
+
+function parseBody(req) {
+  if (!req || req.body === undefined || req.body === null) return {};
+  if (typeof req.body === "string") {
+    const trimmed = req.body.trim();
+    return trimmed ? JSON.parse(trimmed) : {};
   }
-  return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false }
-  });
+  if (Buffer.isBuffer(req.body)) {
+    const trimmed = req.body.toString("utf8").trim();
+    return trimmed ? JSON.parse(trimmed) : {};
+  }
+  return typeof req.body === "object" ? req.body : {};
 }
 
 function getClientIp(req) {
-  const xff = req.headers["x-forwarded-for"];
+  const xff = req.headers?.["x-forwarded-for"];
   if (typeof xff === "string" && xff.length > 0) {
     return xff.split(",")[0].trim();
   }
   return req.socket?.remoteAddress || "unknown";
 }
 
-async function checkRateLimit(supabase, bucketKey, maxAttempts = 15, windowSeconds = 300) {
+async function checkRateLimit(bucketKey, maxAttempts = 20, windowSeconds = 300) {
+  if (!supabase) return true;
   const now = Date.now();
   const windowMs = windowSeconds * 1000;
-
   try {
     const { data: row } = await supabase
       .from("rate_limits")
@@ -52,9 +63,7 @@ async function checkRateLimit(supabase, bucketKey, maxAttempts = 15, windowSecon
       return true;
     }
 
-    if (row.attempts >= maxAttempts) {
-      return false;
-    }
+    if (row.attempts >= maxAttempts) return false;
 
     await supabase
       .from("rate_limits")
@@ -71,30 +80,35 @@ function isBcryptHash(str) {
 }
 
 function isValidUsername(val) {
-  return /^[a-zA-Z0-9._@-]{3,60}$/.test(String(val || "").trim());
+  return /^[a-zA-Z0-9._@-]{3,80}$/.test(String(val || "").trim());
 }
 
 function isValidNpsn(val) {
   return /^\d{8}$/.test(String(val || "").trim());
 }
 
-module.exports = async (req, res) => {
+export default async function handler(req, res) {
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
   if (req.method !== "POST") {
     return res.status(405).json({ status: "ERROR", data: "Method not allowed" });
   }
-
-  let supabase;
-  try {
-    supabase = getSupabase();
-  } catch (err) {
-    return res.status(500).json({ status: "ERROR", data: err.message });
+  if (!supabase) {
+    return res.status(500).json({ status: "ERROR", data: "Konfigurasi Supabase belum lengkap." });
   }
 
-  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  let body;
+  try {
+    body = parseBody(req);
+  } catch {
+    return res.status(400).json({ status: "ERROR", data: "Format JSON request tidak valid." });
+  }
+
   const action = String(body.action || "").trim();
   const ip = getClientIp(req);
 
-  const allowed = await checkRateLimit(supabase, `${action}:${ip}`, 15, 300);
+  const allowed = await checkRateLimit(`${action}:${ip}`, 20, 300);
   if (!allowed) {
     return res.status(429).json({
       status: "ERROR",
@@ -103,7 +117,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // Daftar admin sekolah mandiri (username, password, sekolah, npsn)
+    // 1. Daftar Admin Sekolah Mandiri (username, password, sekolah, npsn)
     if (action === "register_sekolah") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
@@ -135,42 +149,39 @@ module.exports = async (req, res) => {
         });
       }
 
-      // Cek apakah username sudah ada (case-insensitive)
-      const { data: existingUsername } = await supabase
+      const { data: dupUser } = await supabase
         .from("admin_users")
-        .select("id, username")
+        .select("id")
         .ilike("username", username)
         .maybeSingle();
 
-      if (existingUsername) {
+      if (dupUser) {
         return res.status(409).json({
           status: "ERROR",
           data: "Pendaftaran ditolak: Username sudah terdaftar."
         });
       }
 
-      // Cek apakah nama sekolah sudah ada (case-insensitive)
-      const { data: existingSekolah } = await supabase
+      const { data: dupSekolah } = await supabase
         .from("admin_users")
-        .select("id, sekolah")
+        .select("id")
         .ilike("sekolah", sekolah)
         .maybeSingle();
 
-      if (existingSekolah) {
+      if (dupSekolah) {
         return res.status(409).json({
           status: "ERROR",
           data: "Pendaftaran ditolak: Nama sekolah sudah terdaftar."
         });
       }
 
-      // Cek apakah NPSN sudah ada
-      const { data: existingNpsn } = await supabase
+      const { data: dupNpsn } = await supabase
         .from("admin_users")
-        .select("id, npsn")
+        .select("id")
         .eq("npsn", npsn)
         .maybeSingle();
 
-      if (existingNpsn) {
+      if (dupNpsn) {
         return res.status(409).json({
           status: "ERROR",
           data: "Pendaftaran ditolak: NPSN sudah terdaftar."
@@ -188,7 +199,7 @@ module.exports = async (req, res) => {
           role: "SEKOLAH",
           sekolah,
           npsn,
-          can_upload_soal: true,
+          can_upload_soal: false,
           can_manage_siswa: true,
           can_reset_siswa: true,
           can_export_nilai: true
@@ -205,7 +216,7 @@ module.exports = async (req, res) => {
         }
         return res.status(500).json({
           status: "ERROR",
-          data: error.message || "Gagal mendaftarkan akun sekolah."
+          data: error.message || "Gagal mendaftarkan akun admin sekolah."
         });
       }
 
@@ -216,7 +227,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // Login Admin (termasuk adminpusat & akun sekolah)
+    // 2. Login Admin (mendukung adminpusat & admin sekolah)
     if (action === "login_admin") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
@@ -248,12 +259,8 @@ module.exports = async (req, res) => {
         isMatch = await bcrypt.compare(password, storedPass);
       } else if (storedPass === password) {
         isMatch = true;
-        // Upgrade password teks lama ke bcrypt secara otomatis
         const newHash = await bcrypt.hash(password, 10);
-        await supabase
-          .from("admin_users")
-          .update({ password: newHash })
-          .eq("id", admin.id);
+        await supabase.from("admin_users").update({ password: newHash }).eq("id", admin.id);
       }
 
       if (!isMatch) {
@@ -287,7 +294,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // Login Siswa
+    // 3. Login Siswa
     if (action === "login_siswa") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
@@ -312,13 +319,13 @@ module.exports = async (req, res) => {
         });
       }
 
+      const storedPass = String(siswa.password || "");
       let validPassword = false;
-      if (isBcryptHash(siswa.password)) {
-        validPassword = await bcrypt.compare(password, siswa.password);
-      } else if (String(siswa.password || "") === password) {
+
+      if (isBcryptHash(storedPass)) {
+        validPassword = await bcrypt.compare(password, storedPass);
+      } else if (storedPass === password) {
         validPassword = true;
-        const newHash = await bcrypt.hash(password, 10);
-        await supabase.from("siswa").update({ password: newHash }).eq("id", siswa.id);
       }
 
       if (!validPassword) {
@@ -330,14 +337,16 @@ module.exports = async (req, res) => {
 
       const studentPayload = {
         id: siswa.id,
+        studentId: siswa.student_id || String(siswa.id),
         username: siswa.username,
         nama: siswa.nama || siswa.username,
+        kelas: siswa.kelas || "",
         sekolah: siswa.sekolah || "",
         npsn: siswa.npsn || "",
         role: "SISWA"
       };
 
-      const authToken = signToken(studentPayload, 4 * 3600);
+      const authToken = signToken(studentPayload, 8 * 3600);
 
       return res.status(200).json({
         status: "SUCCESS",
@@ -353,4 +362,4 @@ module.exports = async (req, res) => {
       data: err.message || "Terjadi kesalahan server."
     });
   }
-};
+}

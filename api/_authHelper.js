@@ -1,4 +1,4 @@
-const crypto = require("crypto");
+import crypto from "crypto";
 
 function getSessionSecret() {
   const secret =
@@ -20,7 +20,7 @@ function base64UrlDecode(input) {
   return Buffer.from(input, "base64url").toString("utf8");
 }
 
-function signToken(payload, expiresInSeconds = 8 * 3600) {
+export function signToken(payload, expiresInSeconds = 8 * 3600) {
   const secret = getSessionSecret();
   const now = Math.floor(Date.now() / 1000);
   const fullPayload = {
@@ -35,7 +35,7 @@ function signToken(payload, expiresInSeconds = 8 * 3600) {
   return `${data}.${sig}`;
 }
 
-function verifyToken(token) {
+export function verifyToken(token) {
   if (!token || typeof token !== "string") return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -66,17 +66,11 @@ function verifyToken(token) {
   }
 }
 
-function getBearerOrHeaderToken(req) {
-  const authHeader = req.headers["authorization"] || req.headers["Authorization"];
+export function getBearerOrHeaderToken(req) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization;
   if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
     return authHeader.slice(7).trim();
   }
-  const customToken = req.headers["x-auth-token"] || req.headers["x-student-token"];
+  const customToken = req.headers?.["x-auth-token"] || req.headers?.["x-student-token"];
   return typeof customToken === "string" ? customToken.trim() : "";
 }
-
-module.exports = {
-  signToken,
-  verifyToken,
-  getBearerOrHeaderToken
-};
