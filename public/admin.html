@@ -259,6 +259,9 @@
             <i class="fa fa-file-excel"></i> Import CSV Siswa
             <input type="file" id="csvSiswaFile" accept=".csv,.txt" style="display:none;" onchange="handleImportSiswaCSV(this)">
           </label>
+          <button type="button" class="btn btn-sm btn-danger mr-2 mb-1" onclick="hapusSiswaTerpilih()">
+            <i class="fa fa-trash-alt"></i> Hapus Terpilih
+          </button>
           <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadAllSiswa()">
             <i class="fa fa-sync"></i> Refresh
           </button>
@@ -269,6 +272,7 @@
           <table class="table table-bordered table-hover mb-0 small">
             <thead class="thead-light">
               <tr>
+                <th style="width:36px;"><input type="checkbox" id="chkAllSiswa" onchange="$('.chk-siswa-row').prop('checked', this.checked)"></th>
                 <th>No</th>
                 <th>Nama Peserta</th>
                 <th>L/P</th>
@@ -599,6 +603,12 @@
             <i class="fa fa-upload"></i> Import Soal CSV
             <input type="file" id="csvSoalFile" accept=".csv,.txt" style="display:none;" onchange="handleImportSoalCSV(this)">
           </label>
+          <button type="button" class="btn btn-sm btn-danger mr-2 mb-1" onclick="hapusBankSoalTerpilih()">
+            <i class="fa fa-trash-alt"></i> Hapus Terpilih
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger mr-2 mb-1" onclick="hapusBankSoalSesuaiFilter()">
+            <i class="fa fa-eraser"></i> Hapus Semua (Filter)
+          </button>
           <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadBankSoal()">
             <i class="fa fa-sync"></i> Refresh
           </button>
@@ -631,6 +641,12 @@
           </div>
         </div>
 
+        <div class="d-flex align-items-center justify-content-between mb-2 px-1">
+          <label class="small font-weight-bold mb-0" style="cursor:pointer;">
+            <input type="checkbox" id="chkAllSoal" onchange="$('.chk-soal-row').prop('checked', this.checked)"> Pilih Semua Soal Tampil
+          </label>
+          <span class="small text-muted" id="infoJumlahSoalTampil"></span>
+        </div>
         <!-- Preview Butir Soal Adaptif: tanpa gambar = full kiri, ada gambar = kiri gambar, kanan soal & jawaban -->
         <div id="previewSoalAdaptifList"></div>
       </div>
@@ -643,8 +659,11 @@
       <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-user-clock mr-1"></i> Monitoring Siswa Aktif</h6>
         <div class="d-flex align-items-center flex-wrap mt-2 mt-sm-0">
-          <button type="button" class="btn btn-sm btn-warning text-white mr-2 mb-1" onclick="resetSemuaSesiOnline()">
-            <i class="fa fa-unlock"></i> Reset Semua Sesi Online
+          <button type="button" class="btn btn-sm btn-warning text-white mr-2 mb-1" onclick="resetStatusPesertaTerpilih(false)">
+            <i class="fa fa-unlock"></i> Reset Sesi Terpilih
+          </button>
+          <button type="button" class="btn btn-sm btn-danger mr-2 mb-1" onclick="resetStatusPesertaTerpilih(true)">
+            <i class="fa fa-trash-alt"></i> Hapus Status Selesai (Kembali Idle)
           </button>
           <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadAllSiswa()">
             <i class="fa fa-sync"></i> Refresh Status
@@ -692,6 +711,12 @@
           <button type="button" class="btn btn-sm btn-outline-success mr-2 mb-1" onclick="exportHasilUjianCSV()">
             <i class="fa fa-file-csv"></i> Export CSV
           </button>
+          <button type="button" class="btn btn-sm btn-danger mr-2 mb-1" onclick="hapusHasilUjianTerpilih()">
+            <i class="fa fa-trash-alt"></i> Hapus Terpilih
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger mr-2 mb-1" onclick="hapusSemuaHasilUjian()">
+            <i class="fa fa-eraser"></i> Hapus Semua Hasil
+          </button>
           <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadHasilUjian()">
             <i class="fa fa-sync"></i> Refresh
           </button>
@@ -736,17 +761,30 @@
   <!-- 10. AKUN ADMIN SEKOLAH -->
   <div id="tab-akun-admin" class="admin-section menu-pusat-only" style="display:none;">
     <div class="card shadow-sm">
-      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap">
         <h6 class="m-0 font-weight-bold text-primary"><i class="fa fa-user-shield mr-1"></i> Daftar Akun Admin</h6>
-        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadAdminUsers()">
-          <i class="fa fa-sync"></i> Refresh
-        </button>
+        <div class="d-flex align-items-center flex-wrap mt-2 mt-sm-0">
+          <button type="button" class="btn btn-sm btn-outline-success mr-2 mb-1" onclick="downloadTemplateAdminCSV()">
+            <i class="fa fa-download"></i> Template CSV Admin
+          </button>
+          <label class="btn btn-sm btn-success mr-2 mb-1">
+            <i class="fa fa-file-excel"></i> Import CSV Akun Admin
+            <input type="file" id="csvAdminFile" accept=".csv,.txt" style="display:none;" onchange="handleImportAdminCSV(this)">
+          </label>
+          <button type="button" class="btn btn-sm btn-danger mr-2 mb-1" onclick="hapusAdminTerpilih()">
+            <i class="fa fa-trash-alt"></i> Hapus Terpilih
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary mb-1" onclick="loadAdminUsers()">
+            <i class="fa fa-sync"></i> Refresh
+          </button>
+        </div>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-bordered table-hover mb-0 small">
             <thead class="thead-light">
               <tr>
+                <th style="width:36px;"><input type="checkbox" id="chkAllAdmin" onchange="$('.chk-admin-row:not(:disabled)').prop('checked', this.checked)"></th>
                 <th>No</th>
                 <th>Username</th>
                 <th>Nama Admin</th>
@@ -970,6 +1008,7 @@ function renderDynamicTableHeaders() {
 
   $("#theadMonitoringSiswa").html(`
     <tr>
+      <th style="width:36px;"><input type="checkbox" id="chkAllMon" onchange="$('.chk-mon-row').prop('checked', this.checked)"></th>
       <th style="width:45px;">No</th>
       <th>Peserta</th>
       <th>Kelas</th>
@@ -981,6 +1020,7 @@ function renderDynamicTableHeaders() {
 
   $("#theadHasilUjian").html(`
     <tr>
+      <th style="width:36px;"><input type="checkbox" id="chkAllHU" onchange="$('.chk-hu-row').prop('checked', this.checked)"></th>
       <th>No</th>
       <th>Waktu Selesai</th>
       ${pusat ? "<th>Sekolah</th>" : ""}
@@ -1109,13 +1149,15 @@ function loadAllSiswa() {
 }
 
 function renderDataSiswaTable() {
+  $("#chkAllSiswa").prop("checked", false);
   if (ALL_SISWA.length === 0) {
-    $("#tbodyDataSiswa").html('<tr><td colspan="10" class="text-center text-muted py-3">Belum ada data siswa.</td></tr>');
+    $("#tbodyDataSiswa").html('<tr><td colspan="11" class="text-center text-muted py-3">Belum ada data siswa.</td></tr>');
     return;
   }
 
   const html = ALL_SISWA.map((s, idx) => `
     <tr>
+      <td><input type="checkbox" class="chk-siswa-row" value="${escapeHtml(s.studentId)}"></td>
       <td>${idx + 1}</td>
       <td><b>${escapeHtml(s.nama)}</b><br><small class="text-muted">${escapeHtml(s.username)}</small></td>
       <td>${escapeHtml(s.jenisKelamin || "-")}</td>
@@ -1741,7 +1783,7 @@ function setTokenJadwal(jadwalId) {
 /* MONITORING SISWA AKTIF */
 function renderMonitoringSiswaAktif() {
   const pusat = isAdminPusat();
-  const colSpan = pusat ? 7 : 6;
+  const colSpan = pusat ? 8 : 7;
 
   const kls = ($("#mon-kelas").val() || "").trim();
   const statusFilter = ($("#mon-status").val() || "").trim();
@@ -1778,6 +1820,7 @@ function renderMonitoringSiswaAktif() {
 
     return `
       <tr>
+        <td><input type="checkbox" class="chk-mon-row" value="${escapeHtml(s.studentId)}"></td>
         <td>${idx + 1}</td>
         <td><b>${escapeHtml(s.nama)}</b><br><small class="text-muted">${escapeHtml(s.username)}</small></td>
         <td>${escapeHtml(s.kelas)}</td>
@@ -1892,7 +1935,8 @@ function renderBankSoalTable() {
 
     const headerBar = `
       <div class="d-flex justify-content-between align-items-center flex-wrap mb-2 pb-2 border-bottom">
-        <div>
+        <div class="d-flex align-items-center flex-wrap">
+          <input type="checkbox" class="chk-soal-row mr-2" value="${Number(s.id)}">
           <span class="badge badge-primary mr-1">No. ${escapeHtml(noUrut)}</span>
           <span class="badge badge-info mr-1">Kelas ${escapeHtml(s.kelas)}</span>
           <span class="badge badge-secondary mr-1">${escapeHtml(s.mapel)}</span>
@@ -1931,6 +1975,8 @@ function renderBankSoalTable() {
       </div>`;
   }).join("");
 
+  $("#chkAllSoal").prop("checked", false);
+  $("#infoJumlahSoalTampil").text(`Menampilkan ${filtered.length} butir soal`);
   $("#previewSoalAdaptifList").html(html);
 }
 
@@ -1992,7 +2038,7 @@ function loadHasilUjian() {
 
 function renderHasilUjianTable() {
   const pusat = isAdminPusat();
-  const colSpan = pusat ? 9 : 8;
+  const colSpan = pusat ? 10 : 9;
   const list = getFilteredHasilUjian();
 
   if (list.length === 0) {
@@ -2000,8 +2046,10 @@ function renderHasilUjianTable() {
     return;
   }
 
+  $("#chkAllHU").prop("checked", false);
   $("#tbodyHasilUjian").html(list.map((h, idx) => `
     <tr>
+      <td><input type="checkbox" class="chk-hu-row" value="${Number(h.id || 0)}"></td>
       <td>${idx + 1}</td>
       <td>${escapeHtml(h.waktu)}</td>
       ${pusat ? `<td>${escapeHtml(h.sekolah)}</td>` : ""}
@@ -2060,23 +2108,312 @@ function exportHasilUjianExcel() {
   URL.revokeObjectURL(url);
 }
 
-/* ADMIN USERS */
+/* ADMIN USERS & BULK DELETE HELPERS */
+function downloadTemplateAdminCSV() {
+  const csv = [
+    "Username,password,Nama Admin,Role,Sekolah,NPSN",
+    "admin_tobai1,123456,Operator SDN Tobai Timur 1,SEKOLAH,UPTD SDN Tobai Timur 1,20521231",
+    "admin_tobai2,123456,Operator SDN Tobai Timur 2,SEKOLAH,UPTD SDN Tobai Timur 2,20521232"
+  ].join("\n");
+  downloadCsvFile("template_akun_admin.csv", csv);
+}
+
+function handleImportAdminCSV(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const admins = parseCsvText(e.target.result);
+    if (admins.length === 0) {
+      input.value = "";
+      return Swal.fire("Error", "File CSV akun admin kosong.", "error");
+    }
+
+    fetch(apiUrl("importAdminUsersBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ admins })
+    })
+      .then(r => r.json())
+      .then(res => {
+        input.value = "";
+        if (res.status === "SUCCESS") {
+          const errNote = Array.isArray(res.errors) && res.errors.length > 0
+            ? `<br><small class="text-danger">${escapeHtml(res.errors.slice(0, 5).join(" | "))}</small>`
+            : "";
+          Swal.fire({
+            title: "Import Akun Admin Selesai",
+            html: `Baru: <b>${res.insertedCount}</b> • Diperbarui: <b>${res.updatedCount}</b>${errNote}`,
+            icon: "success"
+          });
+          loadAdminUsers();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal import akun admin.", "error");
+        }
+      });
+  };
+  reader.readAsText(file);
+}
+
 function loadAdminUsers() {
   if (!isAdminPusat()) return;
+  $("#chkAllAdmin").prop("checked", false);
   fetch(apiUrl("getAdminUsers"))
     .then(r => r.json())
     .then(rows => {
       const list = Array.isArray(rows) ? rows : [];
-      $("#tbodyAdminUsers").html(list.map((a, idx) => `
+      if (list.length === 0) {
+        $("#tbodyAdminUsers").html('<tr><td colspan="7" class="text-center text-muted py-3">Belum ada data akun admin.</td></tr>');
+        return;
+      }
+      const selfId = Number(adminSession?.id || 0);
+      $("#tbodyAdminUsers").html(list.map((a, idx) => {
+        const isSelf = Number(a.id) === selfId;
+        return `
         <tr>
+          <td><input type="checkbox" class="chk-admin-row" value="${Number(a.id)}" ${isSelf ? "disabled title='Akun aktif Anda sendiri'" : ""}></td>
           <td>${idx + 1}</td>
-          <td><b>${escapeHtml(a.username)}</b></td>
+          <td><b>${escapeHtml(a.username)}</b> ${isSelf ? '<span class="badge badge-info ml-1">Anda</span>' : ""}</td>
           <td>${escapeHtml(a.nama_admin || "-")}</td>
           <td>${escapeHtml(a.role)}</td>
           <td>${escapeHtml(a.sekolah || "-")}</td>
           <td>${escapeHtml(a.npsn || "-")}</td>
-        </tr>`).join(""));
+        </tr>`;
+      }).join(""));
     });
+}
+
+function hapusAdminTerpilih() {
+  const ids = [];
+  $(".chk-admin-row:checked").each(function () { ids.push(Number($(this).val())); });
+  if (ids.length === 0) {
+    return Swal.fire("Info", "Centang minimal 1 akun admin di sebelah kiri terlebih dahulu.", "info");
+  }
+  Swal.fire({
+    title: `Hapus ${ids.length} akun admin terpilih?`,
+    text: "Akun admin yang dihapus tidak bisa login kembali.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#d33",
+    confirmButtonText: "Ya, Hapus"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("hapusAdminUsersBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          Swal.fire("Terhapus", `${res.deletedCount} akun admin berhasil dihapus.`, "success");
+          loadAdminUsers();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal menghapus akun admin.", "error");
+        }
+      });
+  });
+}
+
+function hapusSiswaTerpilih() {
+  const studentIds = [];
+  $(".chk-siswa-row:checked").each(function () { studentIds.push(String($(this).val())); });
+  if (studentIds.length === 0) {
+    return Swal.fire("Info", "Centang minimal 1 peserta di sebelah kiri terlebih dahulu.", "info");
+  }
+  Swal.fire({
+    title: `Hapus ${studentIds.length} peserta terpilih?`,
+    text: "Data peserta beserta keanggotaan sesi/kelompok akan dihapus permanen.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#d33",
+    confirmButtonText: "Ya, Hapus"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("hapusSiswaBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentIds })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          Swal.fire("Terhapus", `${res.deletedCount} peserta berhasil dihapus.`, "success");
+          loadAllSiswa();
+          loadDashboard();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal menghapus peserta.", "error");
+        }
+      });
+  });
+}
+
+function hapusBankSoalTerpilih() {
+  const ids = [];
+  $(".chk-soal-row:checked").each(function () { ids.push(Number($(this).val())); });
+  if (ids.length === 0) {
+    return Swal.fire("Info", "Centang minimal 1 butir soal terlebih dahulu.", "info");
+  }
+  Swal.fire({
+    title: `Hapus ${ids.length} butir soal terpilih?`,
+    text: "Soal yang dihapus tidak dapat dikembalikan.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#d33",
+    confirmButtonText: "Ya, Hapus"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("hapusBankSoalBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          Swal.fire("Terhapus", `${res.deletedCount} soal berhasil dihapus.`, "success");
+          loadBankSoal();
+          loadDashboard();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal menghapus soal.", "error");
+        }
+      });
+  });
+}
+
+function hapusBankSoalSesuaiFilter() {
+  const kelas = ($("#bs-kelas").val() || "").trim();
+  const mapel = ($("#bs-mapel").val() || "").trim();
+  const paket = ($("#bs-paket").val() || "").trim();
+  const labelFilter = [kelas ? `Kelas ${kelas}` : "", mapel, paket].filter(Boolean).join(" • ") || "SEMUA BANK SOAL";
+
+  Swal.fire({
+    title: "Hapus Bank Soal?",
+    html: `Seluruh soal pada filter <b>${escapeHtml(labelFilter)}</b> akan dihapus permanen.`,
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#d33",
+    confirmButtonText: "Ya, Hapus Semua"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("hapusBankSoalBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deleteAllFiltered: true, kelas, mapel, paket })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          Swal.fire("Terhapus", "Bank soal sesuai filter berhasil dihapus.", "success");
+          loadBankSoal();
+          loadDashboard();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal menghapus bank soal.", "error");
+        }
+      });
+  });
+}
+
+function resetStatusPesertaTerpilih(clearHasil = false) {
+  const studentIds = [];
+  $(".chk-mon-row:checked").each(function () { studentIds.push(String($(this).val())); });
+  if (studentIds.length === 0) {
+    return Swal.fire("Info", "Centang minimal 1 peserta di sebelah kiri terlebih dahulu.", "info");
+  }
+  Swal.fire({
+    title: clearHasil
+      ? `Hapus status selesai untuk ${studentIds.length} peserta?`
+      : `Reset sesi login untuk ${studentIds.length} peserta?`,
+    text: clearHasil
+      ? "Status peserta kembali IDLE (Belum Mulai) dan riwayat pengerjaan mereka dibersihkan agar bisa ujian ulang."
+      : "Status online peserta akan direset sehingga bisa login kembali.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: clearHasil ? "#d33" : "#f59e0b",
+    confirmButtonText: "Ya, Lanjutkan"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("resetStatusPesertaBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentIds, clearHasil })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          $("#chkAllMon").prop("checked", false);
+          Swal.fire("Berhasil", `${res.count} peserta berhasil diperbarui.`, "success");
+          loadAllSiswa();
+          loadDashboard();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal memproses status peserta.", "error");
+        }
+      });
+  });
+}
+
+function hapusHasilUjianTerpilih() {
+  const ids = [];
+  $(".chk-hu-row:checked").each(function () {
+    const v = Number($(this).val());
+    if (v) ids.push(v);
+  });
+  if (ids.length === 0) {
+    return Swal.fire("Info", "Centang minimal 1 baris hasil ujian di sebelah kiri terlebih dahulu.", "info");
+  }
+  Swal.fire({
+    title: `Hapus ${ids.length} data hasil ujian terpilih?`,
+    text: "Data nilai yang dihapus tidak dapat dikembalikan (pastikan sudah Export Excel jika perlu).",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#d33",
+    confirmButtonText: "Ya, Hapus"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("hapusHasilUjianBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          Swal.fire("Terhapus", `${res.deletedCount} data hasil ujian berhasil dihapus.`, "success");
+          loadHasilUjian();
+          loadAllSiswa();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal menghapus hasil ujian.", "error");
+        }
+      });
+  });
+}
+
+function hapusSemuaHasilUjian() {
+  Swal.fire({
+    title: "Hapus semua rekap hasil ujian?",
+    text: "Seluruh data hasil ujian pada sekolah/cakupan Anda akan dikosongkan.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#d33",
+    confirmButtonText: "Ya, Hapus Semua"
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    fetch(apiUrl("hapusHasilUjianBatch"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deleteAllFiltered: true })
+    })
+      .then(resp => resp.json())
+      .then(res => {
+        if (res.status === "SUCCESS") {
+          Swal.fire("Terhapus", "Seluruh rekap hasil ujian telah dikosongkan.", "success");
+          loadHasilUjian();
+          loadAllSiswa();
+        } else {
+          Swal.fire("Gagal", res.error || "Gagal mengosongkan hasil ujian.", "error");
+        }
+      });
+  });
 }
 
 function initAdminWorkspace() {
