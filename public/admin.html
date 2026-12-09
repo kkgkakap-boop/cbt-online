@@ -3,50 +3,176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin & Pendaftaran Sekolah CBT</title>
+  <title>Panel Admin CBT</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; background: #f8fafc; color: #0f172a; }
-    .auth-wrap { min-height: 100vh; display: grid; place-items: center; background: #0f172a; padding: 16px; }
-    .auth-card { width: 100%; max-width: 440px; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,.3); }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+
+    /* Auth Overlay: Login Admin & Daftar Admin Sekolah */
+    .auth-wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      padding: 16px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.3);
+    }
     .auth-card h1 { margin: 0 0 6px; font-size: 20px; }
     .auth-card p { margin: 0 0 16px; font-size: 13px; color: #475569; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 16px; }
-    .tab-btn { border: 0; background: transparent; padding: 8px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; }
-    .tab-btn.active { background: #1d4ed8; color: #fff; }
-    .panel { display: none; }
-    .panel.active { display: block; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #1d4ed8; color: #ffffff; }
+    .auth-panel { display: none; }
+    .auth-panel.active { display: block; }
     .field { margin-bottom: 12px; }
     label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #334155; }
-    input { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #ffffff;
+    }
     input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
-    .btn { width: 100%; padding: 10px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+    .btn {
+      width: 100%;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
     .btn:hover:not(:disabled) { background: #1e40af; }
     .btn:disabled { opacity: 0.65; cursor: not-allowed; }
-    .msg { margin-top: 12px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
+    .msg {
+      margin-top: 12px;
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      display: none;
+    }
     .msg.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .msg.ok { display: block; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
 
-    #panelAdmin { display: none; }
-    header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    /* Workspace Admin */
+    #panelAdmin { display: none; min-height: 100vh; }
+    header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
     .meta { font-size: 13px; color: #cbd5e1; }
-    .btn-logout { background: #dc2626; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    main { max-width: 1060px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+    .btn-logout {
+      background: #dc2626;
+      color: #ffffff;
+      border: 0;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .layout {
+      max-width: 1160px;
+      margin: 20px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .sidebar {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nav-item {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .nav-item:hover { background: #f1f5f9; }
+    .nav-item.active { background: #1d4ed8; color: #ffffff; }
+
+    .content-area { display: grid; gap: 18px; }
+    .menu-section { display: none; }
+    .menu-section.active { display: grid; gap: 18px; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+    }
     h2 { margin: 0 0 14px; font-size: 17px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
     .btn-sm { width: auto; padding: 10px 16px; margin-top: 12px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
     th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 8px; text-align: left; }
-    th { background: #f1f5f9; font-weight: 700; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #dcfce7; color: #166534; }
+    th { background: #f8fafc; font-weight: 700; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .note { font-size: 13px; color: #475569; margin: 0; line-height: 1.5; }
   </style>
 </head>
 <body>
-  <!-- Layar Login Admin & Daftar Admin Sekolah (Tanpa Login Siswa) -->
+  <!-- Layar Login Admin & Daftar Admin Sekolah -->
   <div id="layarAuthAdmin" class="auth-wrap">
     <div class="auth-card">
-      <h1>Portal Admin Sekolah</h1>
+      <h1>Portal Admin CBT</h1>
       <p>Login admin pusat/sekolah atau daftarkan akun admin sekolah mandiri.</p>
 
       <div class="tabs">
@@ -54,7 +180,7 @@
         <button type="button" class="tab-btn" data-tab="daftar">Daftar Admin Sekolah</button>
       </div>
 
-      <form id="formLoginAdmin" class="panel active" autocomplete="off">
+      <form id="formLoginAdmin" class="auth-panel active" autocomplete="off">
         <div class="field">
           <label for="loginUsername">Username</label>
           <input id="loginUsername" type="text" required placeholder="Contoh: adminpusat atau admin_tobai1" />
@@ -66,17 +192,17 @@
         <button type="submit" id="btnSubmitLogin" class="btn">Masuk Admin</button>
       </form>
 
-      <form id="formDaftarAdmin" class="panel" autocomplete="off">
+      <form id="formDaftarAdmin" class="auth-panel" autocomplete="off">
         <div class="field">
           <label for="regUsername">Username</label>
-          <input id="regUsername" type="text" required placeholder="Contoh: admin_tobai11 atau sekolah@email.com" />
+          <input id="regUsername" type="text" required placeholder="Contoh: admin_tobai11" />
         </div>
         <div class="field">
           <label for="regPassword">Password</label>
           <input id="regPassword" type="password" minlength="4" required placeholder="Minimal 4 karakter" />
         </div>
         <div class="field">
-          <label for="regSekolah">Nama Sekolah</label>
+          <label for="regSekolah">Sekolah</label>
           <input id="regSekolah" type="text" required placeholder="Contoh: UPTD SDN TOBAI TIMUR 11" />
         </div>
         <div class="field">
@@ -90,7 +216,7 @@
     </div>
   </div>
 
-  <!-- Dashboard Admin Setelah Login -->
+  <!-- Dashboard Admin Utama -->
   <div id="panelAdmin">
     <header>
       <div>
@@ -100,52 +226,117 @@
       <button id="btnLogout" type="button" class="btn-logout">Keluar</button>
     </header>
 
-    <main>
-      <section class="card">
-        <h2>Tambah Akun Admin Sekolah</h2>
-        <form id="formTambahAkun" autocomplete="off">
-          <div class="grid-4">
-            <div>
-              <label for="akunUsername">Username</label>
-              <input id="akunUsername" type="text" required placeholder="admin_tobai11" />
-            </div>
-            <div>
-              <label for="akunPassword">Password</label>
-              <input id="akunPassword" type="password" minlength="4" required placeholder="Min. 4 karakter" />
-            </div>
-            <div>
-              <label for="akunSekolah">Nama Sekolah</label>
-              <input id="akunSekolah" type="text" required placeholder="Nama sekolah" />
-            </div>
-            <div>
-              <label for="akunNpsn">NPSN (8 Digit)</label>
-              <input id="akunNpsn" type="text" maxlength="8" pattern="\d{8}" required placeholder="20521234" />
-            </div>
-          </div>
-          <button type="submit" id="btnSimpanAkun" class="btn btn-sm">Simpan Akun Sekolah</button>
-        </form>
-      </section>
+    <div class="layout">
+      <aside class="sidebar">
+        <button type="button" class="nav-item active" data-menu="akun">Akun Sekolah</button>
+        <button type="button" class="nav-item" data-menu="soal">Bank Soal</button>
+        <button type="button" class="nav-item" data-menu="peserta">Peserta Ujian</button>
+        <button type="button" class="nav-item" data-menu="hasil">Rekap Nilai</button>
+      </aside>
 
-      <section class="card">
-        <h2>Daftar Akun Admin Sekolah</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>No</th>
-              <th>Username</th>
-              <th>Nama Admin</th>
-              <th>Sekolah</th>
-              <th>NPSN</th>
-              <th>Role</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="tbodyAkun">
-            <tr><td colspan="7">Memuat daftar akun...</td></tr>
-          </tbody>
-        </table>
-      </section>
-    </main>
+      <main class="content-area">
+        <!-- Menu 1: Akun Sekolah -->
+        <section id="menu-akun" class="menu-section active">
+          <div class="card">
+            <h2>Tambah Akun Admin Sekolah</h2>
+            <form id="formTambahAkun" autocomplete="off">
+              <div class="grid-4">
+                <div>
+                  <label for="akunUsername">Username</label>
+                  <input id="akunUsername" type="text" required placeholder="admin_tobai11" />
+                </div>
+                <div>
+                  <label for="akunPassword">Password</label>
+                  <input id="akunPassword" type="password" minlength="4" required placeholder="Min. 4 karakter" />
+                </div>
+                <div>
+                  <label for="akunSekolah">Sekolah</label>
+                  <input id="akunSekolah" type="text" required placeholder="Nama sekolah" />
+                </div>
+                <div>
+                  <label for="akunNpsn">NPSN (8 Digit)</label>
+                  <input id="akunNpsn" type="text" maxlength="8" pattern="\d{8}" required placeholder="20521234" />
+                </div>
+              </div>
+              <button type="submit" id="btnSimpanAkun" class="btn btn-sm">Simpan Akun Sekolah</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Daftar Akun Admin Sekolah</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Username</th>
+                  <th>Nama Admin</th>
+                  <th>Sekolah</th>
+                  <th>NPSN</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyAkun">
+                <tr><td colspan="7">Memuat daftar akun...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Menu 2: Bank Soal -->
+        <section id="menu-soal" class="menu-section">
+          <div class="card">
+            <h2>Bank Soal Sekolah</h2>
+            <p class="note">Data soal otomatis disaring berdasarkan lingkup akun yang login (Pusat melihat semua, Sekolah melihat miliknya).</p>
+            <button type="button" id="btnMuatSoal" class="btn btn-sm">Muat Bank Soal</button>
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Mapel</th>
+                  <th>Pertanyaan</th>
+                  <th>Sekolah</th>
+                </tr>
+              </thead>
+              <tbody id="tbodySoal">
+                <tr><td colspan="4">Klik "Muat Bank Soal" untuk menampilkan data.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Menu 3: Peserta Ujian -->
+        <section id="menu-peserta" class="menu-section">
+          <div class="card">
+            <h2>Daftar Peserta Ujian</h2>
+            <p class="note">Menampilkan akun peserta siswa sesuai lingkup sekolah pada token sesi.</p>
+            <button type="button" id="btnMuatSiswa" class="btn btn-sm">Muat Peserta</button>
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Username</th>
+                  <th>Nama Siswa</th>
+                  <th>Kelas</th>
+                  <th>Sekolah</th>
+                </tr>
+              </thead>
+              <tbody id="tbodySiswa">
+                <tr><td colspan="5">Klik "Muat Peserta" untuk menampilkan data.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Menu 4: Rekap Nilai -->
+        <section id="menu-hasil" class="menu-section">
+          <div class="card">
+            <h2>Rekap Nilai Ujian</h2>
+            <p class="note">Siap dihubungkan ke endpoint rekap nilai berbasis token sesi sekolah.</p>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script>
@@ -175,10 +366,21 @@
         bersihkanPesanAuth();
         const tab = btn.getAttribute("data-tab");
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        document.querySelectorAll(".auth-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
         if (tab === "login") document.getElementById("formLoginAdmin").classList.add("active");
         if (tab === "daftar") document.getElementById("formDaftarAdmin").classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".nav-item").forEach((nav) => {
+      nav.addEventListener("click", () => {
+        const menu = nav.getAttribute("data-menu");
+        document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+        document.querySelectorAll(".menu-section").forEach((s) => s.classList.remove("active"));
+        nav.classList.add("active");
+        const target = document.getElementById(`menu-${menu}`);
+        if (target) target.classList.add("active");
       });
     });
 
@@ -210,7 +412,6 @@
         `${escapeHtml(adminSession.sekolah || "Administrator Pusat")}${adminSession.npsn ? ` (NPSN: ${escapeHtml(adminSession.npsn)})` : ""}`;
       document.getElementById("infoAkun").textContent =
         `Login: ${escapeHtml(adminSession.username || "")} • Role: ${escapeHtml(adminSession.role || "SEKOLAH")}`;
-
       muatDaftarAkun();
     }
 
@@ -287,21 +488,27 @@
       window.location.reload();
     });
 
-    async function muatDaftarAkun() {
-      const tbody = document.getElementById("tbodyAkun");
-      const res = await fetch("/api/ujian?action=getAdminUsers", {
+    async function fetchAdminApi(url, options = {}) {
+      const res = await fetch(url, {
+        ...options,
         headers: {
+          ...(options.headers || {}),
           "Authorization": `Bearer ${adminSession.authToken}`
         }
       });
-
       if (res.status === 401) {
         sessionStorage.removeItem("admin_session");
         window.location.reload();
-        return;
+        return null;
       }
+      return res.json();
+    }
 
-      const out = await res.json();
+    async function muatDaftarAkun() {
+      const tbody = document.getElementById("tbodyAkun");
+      const out = await fetchAdminApi("/api/ujian?action=getAdminUsers");
+      if (!out) return;
+
       if (out.status !== "SUCCESS" || !Array.isArray(out.data) || out.data.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7">Belum ada akun admin sekolah terdaftar.</td></tr>`;
         return;
@@ -329,37 +536,70 @@
       btn.textContent = "Menyimpan...";
 
       try {
-        const payload = {
-          action: "createAdminUser",
-          username: document.getElementById("akunUsername").value.trim(),
-          password: document.getElementById("akunPassword").value,
-          sekolah: document.getElementById("akunSekolah").value.trim(),
-          npsn: document.getElementById("akunNpsn").value.trim()
-        };
-
-        const res = await fetch("/api/ujian", {
+        const out = await fetchAdminApi("/api/ujian", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${adminSession.authToken}`
-          },
-          body: JSON.stringify(payload)
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "createAdminUser",
+            username: document.getElementById("akunUsername").value.trim(),
+            password: document.getElementById("akunPassword").value,
+            sekolah: document.getElementById("akunSekolah").value.trim(),
+            npsn: document.getElementById("akunNpsn").value.trim()
+          })
         });
 
-        const out = await res.json();
-        if (out.status === "SUCCESS") {
+        if (out && out.status === "SUCCESS") {
           document.getElementById("formTambahAkun").reset();
           alert("Akun admin sekolah berhasil disimpan.");
           muatDaftarAkun();
         } else {
-          alert(out.data || "Pendaftaran ditolak.");
+          alert(out?.data || "Pendaftaran ditolak.");
         }
-      } catch (err) {
-        alert(err.message || "Gagal menyimpan akun.");
       } finally {
         btn.disabled = false;
         btn.textContent = "Simpan Akun Sekolah";
       }
+    });
+
+    document.getElementById("btnMuatSoal").addEventListener("click", async () => {
+      const tbody = document.getElementById("tbodySoal");
+      const out = await fetchAdminApi("/api/ujian?action=getSoal");
+      if (!out) return;
+      if (out.status !== "SUCCESS" || !Array.isArray(out.data) || out.data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4">Tidak ada data soal.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = out.data
+        .map((row, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(row.mapel || "-")}</td>
+            <td>${escapeHtml(row.pertanyaan || row.soal || "-")}</td>
+            <td>${escapeHtml(row.sekolah || "-")}</td>
+          </tr>
+        `)
+        .join("");
+    });
+
+    document.getElementById("btnMuatSiswa").addEventListener("click", async () => {
+      const tbody = document.getElementById("tbodySiswa");
+      const out = await fetchAdminApi("/api/ujian?action=getSiswa");
+      if (!out) return;
+      if (out.status !== "SUCCESS" || !Array.isArray(out.data) || out.data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5">Tidak ada data peserta.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = out.data
+        .map((row, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(row.username || "-")}</td>
+            <td>${escapeHtml(row.nama || "-")}</td>
+            <td>${escapeHtml(row.kelas || "-")}</td>
+            <td>${escapeHtml(row.sekolah || "-")}</td>
+          </tr>
+        `)
+        .join("");
     });
   </script>
 </body>
