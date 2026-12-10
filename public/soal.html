@@ -742,6 +742,7 @@ function pindahSoal(idx) {
 function submitHasilKeServer() {
   if (sedangSubmit) return;
   sedangSubmit = true;
+  simpanStateLokal();
   clearInterval(timerInterval);
   clearInterval(syncInterval);
 
