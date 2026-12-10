@@ -496,13 +496,21 @@ export default async function handler(req, res) {
 
       if (paketParam) {
         const byPaket = rows.filter(
-          (row) => String(row.paket_soal || "PAKET_UTAMA").trim().toLowerCase() === paketParam.toLowerCase()
+          (row) => String(row.paket_soal || paketParam).trim().toLowerCase() === paketParam.toLowerCase()
         );
         if (byPaket.length > 0) rows = byPaket;
       }
 
-      const normalized = rows.map((row) => ({
+      rows.sort((a, b) => {
+        const na = Number(a.nomor_urut ?? a.nomor ?? 999999);
+        const nb = Number(b.nomor_urut ?? b.nomor ?? 999999);
+        if (na !== nb) return na - nb;
+        return String(a.id || "").localeCompare(String(b.id || ""), undefined, { numeric: true });
+      });
+
+      const normalized = rows.map((row, i) => ({
         ...row,
+        nomor_urut: Number(row.nomor_urut ?? row.nomor ?? (i + 1)) || (i + 1),
         gambar_url: extractQuestionImageUrl(row)
       }));
 
