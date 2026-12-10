@@ -465,40 +465,108 @@ export default async function handler(req, res) {
     }
 
     if (action === "getSoalUjian") {
-      const kelasParam = String(req.query.kelas || "").trim();
+      const kelasRaw = String(req.query.kelas || "").trim();
       const mapelParam = String(req.query.mapel || "").trim();
       const paketParam = String(req.query.paketSoal || "").trim();
+      const kelasAngka = kelasRaw.replace(/[^0-9]/g, "");
 
       let q = supabase
         .from("bank_soal")
         .select("*")
-        .eq("status", "AKTIF")
         .order("nomor_urut", { ascending: true });
 
-      if (kelasParam) q = q.eq("kelas", kelasParam);
       if (mapelParam) q = q.ilike("mapel", mapelParam);
-      if (paketParam) q = q.eq("paket_soal", paketParam);
 
       let { data, error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
 
-      if ((!data || data.length === 0) && paketParam && kelasParam && mapelParam) {
-        const fallbackRes = await supabase
-          .from("bank_soal")
-          .select("*")
-          .eq("status", "AKTIF")
-          .eq("kelas", kelasParam)
-          .ilike("mapel", mapelParam)
-          .order("nomor_urut", { ascending: true });
-        data = fallbackRes.data || [];
+      let rows = (data || []).filter((row) => {
+        const st = String(row.status || "AKTIF").trim().toUpperCase();
+        return st === "" || st === "AKTIF";
+      });
+
+      if (kelasRaw) {
+        const byKelas = rows.filter((row) => {
+          const rk = String(row.kelas || "").trim();
+          const rkAngka = rk.replace(/[^0-9]/g, "");
+          return rk.toLowerCase() === kelasRaw.toLowerCase() || (kelasAngka && rkAngka === kelasAngka);
+        });
+        if (byKelas.length > 0) rows = byKelas;
       }
 
-      const normalized = (data || []).map((row) => ({
+      if (paketParam) {
+        const byPaket = rows.filter(
+          (row) => String(row.paket_soal || "PAKET_UTAMA").trim().toLowerCase() === paketParam.toLowerCase()
+        );
+        if (byPaket.length > 0) rows = byPaket;
+      }
+
+      const normalized = rows.map((row) => ({
         ...row,
         gambar_url: extractQuestionImageUrl(row)
       }));
 
       return res.status(200).json(normalized);
+    }
+
+    if (action === "getProgresUjian") {
+      const studentId = String(req.query.studentId || "").trim();
+      const username = String(req.query.username || "").trim();
+      const mapel = String(req.query.mapel || "").trim();
+      const paketSoal = String(req.query.paketSoal || "PAKET_UTAMA").trim() || "PAKET_UTAMA";
+      const userKey = (studentId || username).toLowerCase();
+
+      if (!userKey || !mapel) {
+        return res.status(200).json({ status: "EMPTY", data: null });
+      }
+
+      const sessionKey = `${userKey}__${mapel.toLowerCase()}__${paketSoal.toLowerCase()}`;
+      const { data: prog } = await supabase
+        .from("progres_ujian_siswa")
+        .select("*")
+        .eq("session_key", sessionKey)
+        .maybeSingle();
+
+      return res.status(200).json({ status: prog ? "SUCCESS" : "EMPTY", data: prog || null });
+    }
+
+    if (action === "simpanProgresUjian") {
+      const b = req.body || {};
+      const studentId = String(b.studentId || "").trim();
+      const username = String(b.username || "").trim();
+      const mapel = String(b.mapel || "").trim();
+      const paketSoal = String(b.paketSoal || "PAKET_UTAMA").trim() || "PAKET_UTAMA";
+      const userKey = (studentId || username).toLowerCase();
+
+      if (!userKey || !mapel) {
+        return res.status(200).json({ status: "SKIPPED" });
+      }
+
+      const sessionKey = `${userKey}__${mapel.toLowerCase()}__${paketSoal.toLowerCase()}`;
+      const payload = {
+        session_key: sessionKey,
+        student_id: studentId || null,
+        username: username || null,
+        nama: String(b.nama || username || "Peserta").trim(),
+        kelas: String(b.kelas || "").trim(),
+        sekolah: String(b.sekolah || "-").trim(),
+        mapel,
+        paket_soal: paketSoal,
+        token: String(b.token || "").trim() || null,
+        jawaban: b.jawaban && typeof b.jawaban === "object" ? b.jawaban : {},
+        ragu: Array.isArray(b.ragu) ? b.ragu : [],
+        current_index: Math.max(0, Number(b.currentIndex || 0)),
+        sisa_detik: Math.max(0, Number(b.sisaDetik || 0)),
+        durasi_menit: Math.max(1, Number(b.durasi || 60)),
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await supabase
+        .from("progres_ujian_siswa")
+        .upsert(payload, { onConflict: "session_key" });
+
+      if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+      return res.status(200).json({ status: "SUCCESS" });
     }
 
     if (action === "simpanHasilUjian") {
@@ -594,6 +662,12 @@ export default async function handler(req, res) {
       const { error: insErr } = await supabase.from("hasil_ujian").insert(insertPayload);
       if (insErr) {
         return res.status(500).json({ status: "ERROR", error: insErr.message });
+      }
+
+      const userKeyDone = (studentId || username).toLowerCase();
+      if (userKeyDone && mapel) {
+        const doneSessionKey = `${userKeyDone}__${mapel.toLowerCase()}__${(paketSoal || "PAKET_UTAMA").toLowerCase()}`;
+        await supabase.from("progres_ujian_siswa").delete().eq("session_key", doneSessionKey);
       }
 
       return res.status(200).json({
@@ -1080,6 +1154,7 @@ export default async function handler(req, res) {
         .from("jadwal_ujian_pusat")
         .insert({
           kode_jadwal: kodeJadwal,
+          judul_sesi: String(b.judulSesi || b.judul_sesi || `${jenisUjian} ${mapel} - Sesi ${sesi}`).trim(),
           jenis_ujian: jenisUjian,
           kelas: kelas || "6",
           mapel,
@@ -1681,8 +1756,10 @@ export default async function handler(req, res) {
 
       if (clearHasil) {
         await supabase.from("hasil_ujian").delete().in("student_id", allowedIds);
+        await supabase.from("progres_ujian_siswa").delete().in("student_id", allowedIds);
         if (allowedUsernames.length > 0) {
           await supabase.from("hasil_ujian").delete().in("username", allowedUsernames);
+          await supabase.from("progres_ujian_siswa").delete().in("username", allowedUsernames);
         }
       }
 
