@@ -134,6 +134,31 @@
     outline: 2.5px solid #0f3d7a;
     outline-offset: 1px;
   }
+
+  .stimulus-box {
+    background: #f8fafc;
+    border-left: 4px solid #0f3d7a;
+    border: 1px solid #cbd5e1;
+    border-left-width: 4px;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    max-height: 360px;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.65;
+    color: #1e293b;
+    white-space: pre-line;
+  }
+  .stimulus-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #0f3d7a;
+    margin-bottom: 6px;
+  }
+
 </style>
 </head>
 <body>
@@ -156,6 +181,7 @@
 
 <div class="container-fluid py-4 px-md-4">
   <div class="row">
+    <!-- KOLOM UTAMA SOAL (ADAPTIF: FULL TANPA GAMBAR / KIRI GAMBAR & KANAN SOAL+JAWABAN) -->
     <div class="col-lg-8 mb-4">
       <div class="exam-card" id="areaSoalContainer">
         <div class="text-center py-5 text-muted">
@@ -179,6 +205,7 @@
       </div>
     </div>
 
+    <!-- PANEL NAVIGASI NOMOR SOAL -->
     <div class="col-lg-4">
       <div class="exam-card p-3">
         <h6 class="font-weight-bold text-dark mb-2"><i class="fa fa-th mr-1"></i> Daftar Nomor Soal</h6>
@@ -194,30 +221,12 @@
 </div>
 
 <script>
-const rawPeserta =
-  sessionStorage.getItem("peserta_ujian") ||
-  sessionStorage.getItem("exam_session") ||
-  localStorage.getItem("peserta_ujian") ||
-  "";
-
+const rawPeserta = sessionStorage.getItem("peserta_ujian") || localStorage.getItem("peserta_ujian") || "";
 let peserta = null;
 try {
   peserta = rawPeserta ? JSON.parse(rawPeserta) : null;
 } catch (e) {
   peserta = null;
-}
-
-const studentToken =
-  sessionStorage.getItem("student_token") ||
-  peserta?.authToken ||
-  "";
-
-function authHeaders(extra = {}) {
-  return {
-    ...extra,
-    "Authorization": `Bearer ${studentToken}`,
-    "x-student-token": studentToken
-  };
 }
 
 if (!peserta) {
@@ -305,33 +314,76 @@ function mulaiTimer() {
   }, 1000);
 }
 
+function isJawabanTerisi(ans) {
+  if (ans === undefined || ans === null) return false;
+  if (Array.isArray(ans)) return ans.length > 0;
+  if (typeof ans === "object") return Object.keys(ans).length > 0;
+  return String(ans).trim() !== "";
+}
+
+function getStimulusSoal(s) {
+  return String(s.stimulus || s.wacana || s.teks_stimulus || s.bacaan || "").trim();
+}
+
 function renderOpsiJawaban(s, soalId) {
   const jenis = String(s.jenis || "PG").trim().toUpperCase();
-  const isKompleks = jenis.includes("KOMPLEKS") || jenis.includes("CHECKBOX") || jenis.includes("PGK");
+  const isKategori = jenis.includes("KATEGORI") || jenis.includes("MATRIKS") || jenis.includes("BENAR_SALAH");
+  const isMcma = !isKategori && (jenis.includes("MCMA") || jenis.includes("KOMPLEKS") || jenis.includes("CHECKBOX") || jenis.includes("PGK"));
   const isUraian = jenis.includes("URAIAN") || jenis.includes("ISIAN") || jenis.includes("ESSAY");
-
-  if (isUraian) {
-    const val = String(jawabanMap[soalId] || "");
-    return `
-      <div class="form-group mt-3">
-        <label class="small font-weight-bold text-muted">Jawaban Anda:</label>
-        <textarea class="form-control" rows="4" placeholder="Ketik jawaban Anda di sini..." oninput="simpanJawabanUraian('${escapeHtml(soalId)}', this.value)">${escapeHtml(val)}</textarea>
-      </div>`;
-  }
 
   const opsiArr = [
     { kode: "A", teks: s.opsi_a },
     { kode: "B", teks: s.opsi_b },
     { kode: "C", teks: s.opsi_c },
-    { kode: "D", teks: s.opsi_d }
+    { kode: "D", teks: s.opsi_d },
+    { kode: "E", teks: s.opsi_e }
   ].filter(o => String(o.teks || "").trim() !== "");
 
-  if (opsiArr.length === 0) {
+  if (isKategori) {
+    const labelRaw = String(s.kategori_label || "Benar|Salah").split("|");
+    const col1 = (labelRaw[0] || "Benar").trim();
+    const col2 = (labelRaw[1] || "Salah").trim();
+    const ansObj = (jawabanMap[soalId] && typeof jawabanMap[soalId] === "object" && !Array.isArray(jawabanMap[soalId]))
+      ? jawabanMap[soalId]
+      : {};
+
+    const rowsHtml = opsiArr.map(o => {
+      const val = String(ansObj[o.kode] || "");
+      return `
+        <tr>
+          <td class="text-center font-weight-bold">${escapeHtml(o.kode)}.</td>
+          <td>${escapeHtml(o.teks)}</td>
+          <td class="text-center" style="cursor:pointer;" onclick="pilihJawabanKategori('${escapeHtml(soalId)}','${o.kode}','${escapeHtml(col1)}')">
+            <input type="radio" name="kat_${escapeHtml(soalId)}_${o.kode}" ${val.toLowerCase() === col1.toLowerCase() ? "checked" : ""}>
+          </td>
+          <td class="text-center" style="cursor:pointer;" onclick="pilihJawabanKategori('${escapeHtml(soalId)}','${o.kode}','${escapeHtml(col2)}')">
+            <input type="radio" name="kat_${escapeHtml(soalId)}_${o.kode}" ${val.toLowerCase() === col2.toLowerCase() ? "checked" : ""}>
+          </td>
+        </tr>`;
+    }).join("");
+
+    return `
+      <div class="table-responsive mt-2">
+        <table class="table table-bordered table-hover bg-white mb-0">
+          <thead class="thead-light">
+            <tr>
+              <th style="width:45px;" class="text-center">#</th>
+              <th>Pernyataan</th>
+              <th style="width:130px;" class="text-center">${escapeHtml(col1)}</th>
+              <th style="width:130px;" class="text-center">${escapeHtml(col2)}</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+  }
+
+  if (isUraian || opsiArr.length === 0) {
     const val = String(jawabanMap[soalId] || "");
     return `
       <div class="form-group mt-3">
         <label class="small font-weight-bold text-muted">Jawaban Anda:</label>
-        <input type="text" class="form-control" value="${escapeHtml(val)}" placeholder="Tulis jawaban..." oninput="simpanJawabanUraian('${escapeHtml(soalId)}', this.value)">
+        <textarea class="form-control" rows="3" placeholder="Ketik jawaban Anda..." oninput="simpanJawabanUraian('${escapeHtml(soalId)}', this.value)">${escapeHtml(val)}</textarea>
       </div>`;
   }
 
@@ -339,9 +391,9 @@ function renderOpsiJawaban(s, soalId) {
   const selectedSingle = String(jawabanMap[soalId] || "").toUpperCase();
 
   return opsiArr.map(o => {
-    const checked = isKompleks ? selectedArr.includes(o.kode) : selectedSingle === o.kode;
-    const inputType = isKompleks ? "checkbox" : "radio";
-    const handler = isKompleks
+    const checked = isMcma ? selectedArr.includes(o.kode) : selectedSingle === o.kode;
+    const inputType = isMcma ? "checkbox" : "radio";
+    const handler = isMcma
       ? `toggleJawabanKompleks('${escapeHtml(soalId)}', '${o.kode}')`
       : `pilihJawabanPG('${escapeHtml(soalId)}', '${o.kode}')`;
 
@@ -364,7 +416,8 @@ function renderSoalAktif() {
   const soalId = getSoalId(s, currentIndex);
   const nomorTampil = s.nomor_urut || (currentIndex + 1);
   const imgUrl = getGambarSoal(s);
-  const adaGambar = imgUrl.length > 0;
+  const stimulusText = getStimulusSoal(s);
+  const adaStimulus = stimulusText.length > 0 || imgUrl.length > 0;
 
   const headerHtml = `
     <div class="soal-header-bar">
@@ -382,15 +435,23 @@ function renderSoalAktif() {
     <div>${renderOpsiJawaban(s, soalId)}</div>`;
 
   let bodyHtml = "";
-  if (adaGambar) {
+  if (adaStimulus) {
+    const stimBlock = stimulusText
+      ? `<div class="stimulus-box"><div class="stimulus-label"><i class="fa fa-book-open mr-1"></i> Teks / Stimulus Bacaan</div>${escapeHtml(stimulusText)}</div>`
+      : "";
+    const imgBlock = imgUrl
+      ? `<div class="soal-media-box">
+           <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${escapeHtml(nomorTampil)}" class="soal-media-img" onclick="zoomGambar('${escapeHtml(imgUrl)}')">
+           <small class="text-muted mt-2"><i class="fa fa-search-plus mr-1"></i> Klik gambar untuk memperbesar</small>
+         </div>`
+      : "";
+
     bodyHtml = `
       <div class="soal-body-wrap">
         <div class="row align-items-start">
           <div class="col-md-5 mb-3 mb-md-0">
-            <div class="soal-media-box">
-              <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${escapeHtml(nomorTampil)}" class="soal-media-img" onclick="zoomGambar('${escapeHtml(imgUrl)}')">
-              <small class="text-muted mt-2"><i class="fa fa-search-plus mr-1"></i> Klik gambar untuk memperbesar</small>
-            </div>
+            ${stimBlock}
+            ${imgBlock}
           </div>
           <div class="col-md-7">
             ${kontenSoalDanOpsi}
@@ -427,9 +488,7 @@ function renderNavigasiNomor() {
     const soalId = getSoalId(s, idx);
     const nomorTampil = s.nomor_urut || (idx + 1);
     const ans = jawabanMap[soalId];
-    const sudahDijawab = Array.isArray(ans)
-      ? ans.length > 0
-      : (ans !== undefined && ans !== null && String(ans).trim() !== "");
+    const sudahDijawab = isJawabanTerisi(ans);
 
     let cls = "nav-btn";
     if (raguSet.has(soalId)) cls += " ragu";
@@ -444,6 +503,15 @@ function renderNavigasiNomor() {
 
 function pilihJawabanPG(soalId, kode) {
   jawabanMap[soalId] = kode;
+  renderSoalAktif();
+}
+
+function pilihJawabanKategori(soalId, kodeBaris, nilaiKategori) {
+  const curr = (jawabanMap[soalId] && typeof jawabanMap[soalId] === "object" && !Array.isArray(jawabanMap[soalId]))
+    ? { ...jawabanMap[soalId] }
+    : {};
+  curr[kodeBaris] = nilaiKategori;
+  jawabanMap[soalId] = curr;
   renderSoalAktif();
 }
 
@@ -488,7 +556,7 @@ function submitHasilKeServer() {
 
   fetch("/api/ujian?action=simpanHasilUjian", {
     method: "POST",
-    headers: authHeaders({ "Content-Type": "application/json" }),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       studentId: peserta?.studentId || "",
       username: peserta?.username || "",
@@ -505,12 +573,7 @@ function submitHasilKeServer() {
     sedangSubmit = false;
     if (res.status === "SUCCESS") {
       sessionStorage.removeItem("peserta_ujian");
-      sessionStorage.removeItem("exam_session");
-      sessionStorage.removeItem("user_siswa");
-      sessionStorage.removeItem("student_token");
-      sessionStorage.removeItem("student_session");
       localStorage.removeItem("peserta_ujian");
-      localStorage.removeItem("student_session");
       Swal.fire({
         title: "Ujian Selesai",
         html: `Jawaban Anda telah tersimpan.<br>Skor PG: <b>${escapeHtml(res.pg ?? 0)}</b> | Total: <b>${escapeHtml(res.total ?? 0)}</b>`,
@@ -537,7 +600,7 @@ function konfirmasiSelesaiUjian(otomatis = false) {
 
   const terjawabCount = SOAL_LIST.filter((s, idx) => {
     const ans = jawabanMap[getSoalId(s, idx)];
-    return Array.isArray(ans) ? ans.length > 0 : (ans !== undefined && ans !== null && String(ans).trim() !== "");
+    return isJawabanTerisi(ans);
   }).length;
 
   Swal.fire({
@@ -560,24 +623,14 @@ function muatSoalUjian() {
     paketSoal: peserta?.paketSoal || ""
   });
 
-  fetch(`/api/ujian?${params.toString()}`, {
-    headers: authHeaders()
-  })
-    .then(r => {
-      if (r.status === 401) {
-        alert("Sesi berakhir, silakan login kembali.");
-        window.location.href = "/index.html";
-        throw new Error("Unauthorized");
-      }
-      return r.json();
-    })
+  fetch(`/api/ujian?${params.toString()}`)
+    .then(r => r.json())
     .then(rows => {
       SOAL_LIST = Array.isArray(rows) ? rows : [];
       currentIndex = 0;
       renderSoalAktif();
     })
-    .catch((err) => {
-      if (err && err.message === "Unauthorized") return;
+    .catch(() => {
       $("#areaSoalContainer").html('<div class="text-center py-5 text-danger">Gagal memuat daftar soal dari server.</div>');
     });
 }

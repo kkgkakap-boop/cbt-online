@@ -1056,11 +1056,12 @@ function downloadTemplateSiswaCSV() {
 
 function downloadTemplateSoalCSV() {
   const csv = [
-    "nomor_urut,kelas,mapel,paket_soal,jenis,pertanyaan,gambar_url,opsi_a,opsi_b,opsi_c,opsi_d,kunci_jawaban,skor",
-    "1,6,Matematika,PAKET_UTAMA,PG,Hasil dari 12 + 8 adalah...,,18,20,22,24,B,2",
-    "2,6,IPAS,PAKET_UTAMA,PG,Perhatikan gambar organ pada bagian kiri. Fungsi bagian tersebut adalah...,https://example.com/gambar.jpg,Mengalirkan darah,Memompa darah,Menyaring udara,Mencerna makanan,B,2"
+    "nomor_urut,kelas,mapel,paket_soal,jenis,stimulus,pertanyaan,gambar_url,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,kategori_label,kunci_jawaban,skor",
+    "1,6,Matematika,PAKET_UTAMA,PG,,Hasil dari 12 + 8 adalah...,,18,20,22,24,,,B,2",
+    "2,6,Bahasa Indonesia,PAKET_UTAMA,PGK_MCMA,Di hutan ada danau tempat semua binatang minum.,Siapa saja tokoh yang disebut dalam kutipan tersebut? Jawaban benar lebih dari satu.,,Bani,Ucil,Rino,Hari,,,B,C,2",
+    "3,6,Bahasa Indonesia,PAKET_UTAMA,PGK_KATEGORI,Di hutan ada danau tempat semua binatang minum.,Tentukan Sesuai atau Tidak Sesuai untuk setiap pernyataan berikut!,,Tita memberi ide cemerlang di kelas.,Jani menghargai kepercayaan teman.,Badak selalu menjaga kebersihan danau.,,,Sesuai|Tidak Sesuai,A:Tidak Sesuai|B:Sesuai|C:Tidak Sesuai,2"
   ].join("\n");
-  downloadCsvFile("template_bank_soal.csv", csv);
+  downloadCsvFile("template_bank_soal_tka.csv", csv);
 }
 
 function salinAkunSiswa(username, password) {
@@ -1885,7 +1886,8 @@ function renderSoalAndOptionsHtml(s) {
     { kode: "A", teks: s.opsi_a },
     { kode: "B", teks: s.opsi_b },
     { kode: "C", teks: s.opsi_c },
-    { kode: "D", teks: s.opsi_d }
+    { kode: "D", teks: s.opsi_d },
+    { kode: "E", teks: s.opsi_e }
   ].filter(o => String(o.teks || "").trim() !== "");
 
   const opsiHtml = opsiList.length > 0
@@ -1901,7 +1903,7 @@ function renderSoalAndOptionsHtml(s) {
 
   return `
     <div class="mb-2" style="font-size:14px;line-height:1.55;color:#0f172a;">
-      ${escapeHtml(s.pertanyaan)}
+      ${s.stimulus ? `<div class="p-2 mb-2 rounded bg-light border-left border-primary small" style="border-left-width:3px !important;white-space:pre-line;"><b>Stimulus:</b> ${escapeHtml(s.stimulus)}</div>` : ""}${escapeHtml(s.pertanyaan)}
     </div>
     <div class="mt-2">${opsiHtml}</div>
   `;
