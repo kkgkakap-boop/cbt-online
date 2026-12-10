@@ -536,6 +536,27 @@ export default async function handler(req, res) {
           if (String(ans).trim().toUpperCase() === kunciRaw.toUpperCase()) {
             pgScore += bobot;
           }
+        } else if (jenis.includes("KATEGORI") || jenis.includes("MATRIKS") || jenis.includes("BENAR_SALAH")) {
+          const kodeHuruf = ["A", "B", "C", "D", "E"];
+          const expectedMap = {};
+          const parts = kunciRaw.split(/[,;|]+/).map(x => x.trim()).filter(Boolean);
+          parts.forEach((part, idx) => {
+            if (part.includes(":")) {
+              const [k, v] = part.split(":");
+              if (k && v) expectedMap[k.trim().toUpperCase()] = v.trim().toUpperCase();
+            } else if (kodeHuruf[idx]) {
+              expectedMap[kodeHuruf[idx]] = part.toUpperCase();
+            }
+          });
+          const keys = Object.keys(expectedMap);
+          if (keys.length > 0 && ans && typeof ans === "object" && !Array.isArray(ans)) {
+            const allMatch = keys.every(
+              (k) => String(ans[k] || "").trim().toUpperCase() === expectedMap[k]
+            );
+            if (allMatch) {
+              pgScore += bobot;
+            }
+          }
         } else if ((jenis.includes("KOMPLEKS") || jenis.includes("CHECKBOX") || jenis.includes("PGK")) && kunciRaw && Array.isArray(ans)) {
           const expected = kunciRaw.split(/[,;|]+/).map(x => x.trim().toUpperCase()).filter(Boolean).sort();
           const actual = [...new Set(ans.map(x => String(x).trim().toUpperCase()))].sort();
@@ -998,12 +1019,15 @@ export default async function handler(req, res) {
           mapel,
           paket_soal: String(r.paket_soal || r.paket || body.defaultPaket || "PAKET_UTAMA").trim() || "PAKET_UTAMA",
           jenis: String(r.jenis || "PG").trim().toUpperCase(),
+          stimulus: String(r.stimulus || r.wacana || r.bacaan || "").trim() || null,
+          kategori_label: String(r.kategori_label || r.kategoriLabel || "Benar|Salah").trim() || "Benar|Salah",
           pertanyaan,
           gambar_url: gambarUrl || null,
           opsi_a: String(r.opsi_a || r.a || "").trim(),
           opsi_b: String(r.opsi_b || r.b || "").trim(),
           opsi_c: String(r.opsi_c || r.c || "").trim(),
           opsi_d: String(r.opsi_d || r.d || "").trim(),
+          opsi_e: String(r.opsi_e || r.e || "").trim(),
           kunci_jawaban: String(r.kunci_jawaban || r.kunci || "").trim(),
           skor: Number(r.skor || 1) || 1,
           sekolah_owner: ownerDefault,
