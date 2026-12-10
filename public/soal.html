@@ -221,13 +221,21 @@
 </div>
 
 <script>
-const rawPeserta = sessionStorage.getItem("peserta_ujian") || localStorage.getItem("peserta_ujian") || "";
-let peserta = null;
-try {
-  peserta = rawPeserta ? JSON.parse(rawPeserta) : null;
-} catch (e) {
-  peserta = null;
+function bacaJsonStorage(key) {
+  for (const st of [sessionStorage, localStorage]) {
+    try {
+      const raw = st.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {}
+  }
+  return null;
 }
+
+let peserta = bacaJsonStorage("peserta_ujian") || bacaJsonStorage("exam_session") || null;
+const studentSessionObj = bacaJsonStorage("student_session");
 
 if (!peserta) {
   const urlParams = new URLSearchParams(window.location.search);
@@ -235,26 +243,90 @@ if (!peserta) {
   const kelasQ = urlParams.get("kelas");
   if (mapelQ || kelasQ) {
     peserta = {
-      nama: urlParams.get("nama") || "Peserta Simulasi",
-      username: urlParams.get("username") || "",
-      studentId: urlParams.get("studentId") || "",
-      kelas: kelasQ || "6",
-      sekolah: urlParams.get("sekolah") || "-",
+      nama: urlParams.get("nama") || studentSessionObj?.nama || "Peserta Simulasi",
+      username: urlParams.get("username") || studentSessionObj?.username || "",
+      studentId: urlParams.get("studentId") || studentSessionObj?.studentId || studentSessionObj?.student_id || "",
+      kelas: kelasQ || studentSessionObj?.kelas || "6",
+      sekolah: urlParams.get("sekolah") || studentSessionObj?.sekolah || "-",
       mapel: mapelQ || "Matematika",
       paketSoal: urlParams.get("paketSoal") || "PAKET_UTAMA",
       durasi: Number(urlParams.get("durasi") || 60),
-      token: urlParams.get("token") || ""
+      token: urlParams.get("token") || "",
+      authToken: urlParams.get("authToken") || ""
     };
   }
 }
+
+function getStudentAuthToken() {
+  const candidates = [
+    peserta?.authToken,
+    peserta?.auth_token,
+    peserta?.jwt,
+    peserta?.accessToken,
+    studentSessionObj?.authToken,
+    studentSessionObj?.auth_token,
+    studentSessionObj?.token,
+    sessionStorage.getItem("student_token"),
+    localStorage.getItem("student_token"),
+    sessionStorage.getItem("authToken"),
+    localStorage.getItem("authToken")
+  ];
+  for (const c of candidates) {
+    const val = String(c || "").trim();
+    if (val && val !== "undefined" && val !== "null") return val;
+  }
+  return "";
+}
+
+const studentAuthToken = getStudentAuthToken();
 
 if (!peserta || !peserta.mapel) {
   window.location.replace("/index.html");
 }
 
-// Simpan ke kedua storage agar tahan refresh & tab baru
+if (!studentAuthToken) {
+  sessionStorage.removeItem("peserta_ujian");
+  localStorage.removeItem("peserta_ujian");
+  window.location.replace("/index.html");
+}
+
+peserta.authToken = studentAuthToken;
 localStorage.setItem("peserta_ujian", JSON.stringify(peserta));
 sessionStorage.setItem("peserta_ujian", JSON.stringify(peserta));
+localStorage.setItem("exam_session", JSON.stringify(peserta));
+sessionStorage.setItem("exam_session", JSON.stringify(peserta));
+
+function buildStudentHeaders(extra = {}) {
+  const tok = getStudentAuthToken();
+  const headers = { ...extra };
+  if (tok) {
+    headers["Authorization"] = `Bearer ${tok}`;
+    headers["x-student-token"] = tok;
+  }
+  return headers;
+}
+
+let sedangRedirectLogin = false;
+function handleUnauthorizedStudent() {
+  if (sedangRedirectLogin) return;
+  sedangRedirectLogin = true;
+  clearInterval(timerInterval);
+  clearInterval(syncInterval);
+  sessionStorage.removeItem("peserta_ujian");
+  localStorage.removeItem("peserta_ujian");
+  sessionStorage.removeItem("exam_session");
+  localStorage.removeItem("exam_session");
+  sessionStorage.removeItem("student_token");
+  localStorage.removeItem("student_token");
+  Swal.fire({
+    title: "Sesi Login Berakhir",
+    text: "Token sesi siswa tidak valid atau sudah berakhir. Silakan login ulang dari awal.",
+    icon: "warning",
+    confirmButtonText: "Login Ulang"
+  }).then(() => {
+    window.location.replace("/index.html");
+  });
+}
 
 const userKey = String(peserta?.studentId || peserta?.username || peserta?.nama || "guest").trim().toLowerCase();
 const mapelKey = String(peserta?.mapel || "").trim().toLowerCase();
@@ -272,7 +344,6 @@ let syncDebounceTimer = null;
 let sedangSubmit = false;
 let ujianSelesaiFlag = false;
 
-// 1. KUNCI TOMBOL BACK BROWSER AGAR TIDAK KEMBALI KE HALAMAN KONFIRMASI
 function kunciNavigasiKembali() {
   window.history.replaceState({ examLocked: true }, "", window.location.href);
   window.history.pushState({ examLocked: true }, "", window.location.href);
@@ -343,7 +414,6 @@ function formatWaktu(detik) {
   return `${String(menit).padStart(2, "0")}:${String(dtk).padStart(2, "0")}`;
 }
 
-// 2. SIMPAN & PULIHKAN STATE (LOKAL + SERVER SUPABASE)
 function simpanStateLokal() {
   try {
     localStorage.setItem(EXAM_STATE_KEY, JSON.stringify({
@@ -372,7 +442,7 @@ function sinkronProgresKeServer(immediate = false) {
   const kirim = () => {
     fetch("/api/ujian?action=simpanProgresUjian", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: buildStudentHeaders({ "Content-Type": "application/json" }),
       keepalive: true,
       body: JSON.stringify({
         studentId: peserta?.studentId || "",
@@ -389,7 +459,11 @@ function sinkronProgresKeServer(immediate = false) {
         sisaDetik,
         durasi: Number(peserta?.durasi || 60) || 60
       })
-    }).catch(() => {});
+    })
+    .then(r => {
+      if (r.status === 401) handleUnauthorizedStudent();
+    })
+    .catch(() => {});
   };
 
   if (immediate) {
@@ -401,7 +475,6 @@ function sinkronProgresKeServer(immediate = false) {
   }
 }
 
-// 3. TIMER MELANJUTKAN SISA WAKTU (TIDAK RESET KE 60 MENIT SAAT REFRESH / PINDAH LAPTOP)
 function jalankanTimerDariSisa(awalDetik) {
   const durasiDefault = (Number(peserta?.durasi || 60) || 60) * 60;
   sisaDetik = (awalDetik !== null && awalDetik !== undefined && Number(awalDetik) > 0)
@@ -680,7 +753,7 @@ function submitHasilKeServer() {
 
   fetch("/api/ujian?action=simpanHasilUjian", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: buildStudentHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       studentId: peserta?.studentId || "",
       username: peserta?.username || "",
@@ -692,14 +765,24 @@ function submitHasilKeServer() {
       jawaban: jawabanMap
     })
   })
-  .then(r => r.json())
+  .then(async r => {
+    if (r.status === 401) {
+      sedangSubmit = false;
+      handleUnauthorizedStudent();
+      return null;
+    }
+    return r.json();
+  })
   .then(res => {
+    if (!res) return;
     sedangSubmit = false;
     if (res.status === "SUCCESS") {
       ujianSelesaiFlag = true;
       localStorage.removeItem(EXAM_STATE_KEY);
       sessionStorage.removeItem("peserta_ujian");
       localStorage.removeItem("peserta_ujian");
+      sessionStorage.removeItem("exam_session");
+      localStorage.removeItem("exam_session");
       Swal.fire({
         title: "Ujian Selesai",
         html: `Jawaban Anda telah tersimpan.<br>Skor PG: <b>${escapeHtml(res.pg ?? 0)}</b> | Total: <b>${escapeHtml(res.total ?? 0)}</b>`,
@@ -757,11 +840,32 @@ function muatSoalDanProgresUjian() {
     paketSoal: peserta?.paketSoal || "PAKET_UTAMA"
   });
 
+  const headers = buildStudentHeaders();
+
   Promise.all([
-    fetch(`/api/ujian?${soalParams.toString()}`).then(r => r.json()),
-    fetch(`/api/ujian?${progParams.toString()}`).then(r => r.json()).catch(() => ({ status: "EMPTY", data: null }))
+    fetch(`/api/ujian?${soalParams.toString()}`, { headers }).then(async r => {
+      if (r.status === 401) {
+        handleUnauthorizedStudent();
+        return null;
+      }
+      return r.json();
+    }),
+    fetch(`/api/ujian?${progParams.toString()}`, { headers }).then(async r => {
+      if (r.status === 401) {
+        handleUnauthorizedStudent();
+        return null;
+      }
+      return r.json();
+    }).catch(() => ({ status: "EMPTY", data: null }))
   ])
   .then(([rows, progRes]) => {
+    if (!rows || sedangRedirectLogin) return;
+
+    if (!Array.isArray(rows) && rows.status === "ERROR") {
+      $("#areaSoalContainer").html(`<div class="text-center py-5 text-danger">${escapeHtml(rows.error || "Gagal memuat soal dari server.")}</div>`);
+      return;
+    }
+
     SOAL_LIST = Array.isArray(rows) ? rows : [];
 
     const localState = bacaStateLokal();
