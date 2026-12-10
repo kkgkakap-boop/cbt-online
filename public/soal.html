@@ -242,18 +242,63 @@ if (!peserta) {
       sekolah: urlParams.get("sekolah") || "-",
       mapel: mapelQ || "Matematika",
       paketSoal: urlParams.get("paketSoal") || "PAKET_UTAMA",
-      durasi: Number(urlParams.get("durasi") || 60)
+      durasi: Number(urlParams.get("durasi") || 60),
+      token: urlParams.get("token") || ""
     };
   }
 }
+
+if (!peserta || !peserta.mapel) {
+  window.location.replace("/index.html");
+}
+
+// Simpan ke kedua storage agar tahan refresh & tab baru
+localStorage.setItem("peserta_ujian", JSON.stringify(peserta));
+sessionStorage.setItem("peserta_ujian", JSON.stringify(peserta));
+
+const userKey = String(peserta?.studentId || peserta?.username || peserta?.nama || "guest").trim().toLowerCase();
+const mapelKey = String(peserta?.mapel || "").trim().toLowerCase();
+const paketKey = String(peserta?.paketSoal || "PAKET_UTAMA").trim().toLowerCase();
+const EXAM_STATE_KEY = `cbt_progres_${userKey}_${mapelKey}_${paketKey}`;
 
 let SOAL_LIST = [];
 let currentIndex = 0;
 let jawabanMap = {};
 let raguSet = new Set();
-let sisaDetik = 60 * 60;
+let sisaDetik = (Number(peserta?.durasi || 60) || 60) * 60;
 let timerInterval = null;
+let syncInterval = null;
+let syncDebounceTimer = null;
 let sedangSubmit = false;
+let ujianSelesaiFlag = false;
+
+// 1. KUNCI TOMBOL BACK BROWSER AGAR TIDAK KEMBALI KE HALAMAN KONFIRMASI
+function kunciNavigasiKembali() {
+  window.history.replaceState({ examLocked: true }, "", window.location.href);
+  window.history.pushState({ examLocked: true }, "", window.location.href);
+
+  window.addEventListener("popstate", function () {
+    if (!ujianSelesaiFlag) {
+      window.history.pushState({ examLocked: true }, "", window.location.href);
+      Swal.fire({
+        toast: true,
+        position: "top",
+        icon: "warning",
+        title: "Tidak dapat kembali ke halaman konfirmasi selama ujian berlangsung.",
+        showConfirmButton: false,
+        timer: 2200
+      });
+    }
+  });
+
+  window.addEventListener("beforeunload", function (e) {
+    if (!ujianSelesaiFlag && !sedangSubmit) {
+      simpanStateLokal();
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+}
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -298,20 +343,90 @@ function formatWaktu(detik) {
   return `${String(menit).padStart(2, "0")}:${String(dtk).padStart(2, "0")}`;
 }
 
-function mulaiTimer() {
-  const durasiMenit = Number(peserta?.durasi || 60) || 60;
-  sisaDetik = durasiMenit * 60;
+// 2. SIMPAN & PULIHKAN STATE (LOKAL + SERVER SUPABASE)
+function simpanStateLokal() {
+  try {
+    localStorage.setItem(EXAM_STATE_KEY, JSON.stringify({
+      jawabanMap,
+      raguList: Array.from(raguSet),
+      currentIndex,
+      sisaDetik,
+      updatedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+
+function bacaStateLokal() {
+  try {
+    const raw = localStorage.getItem(EXAM_STATE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function sinkronProgresKeServer(immediate = false) {
+  simpanStateLokal();
+  if (ujianSelesaiFlag || sedangSubmit) return;
+
+  const kirim = () => {
+    fetch("/api/ujian?action=simpanProgresUjian", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        studentId: peserta?.studentId || "",
+        username: peserta?.username || "",
+        nama: peserta?.nama || "Peserta",
+        kelas: peserta?.kelas || "",
+        sekolah: peserta?.sekolah || "-",
+        mapel: peserta?.mapel || "",
+        paketSoal: peserta?.paketSoal || "PAKET_UTAMA",
+        token: peserta?.token || "",
+        jawaban: jawabanMap,
+        ragu: Array.from(raguSet),
+        currentIndex,
+        sisaDetik,
+        durasi: Number(peserta?.durasi || 60) || 60
+      })
+    }).catch(() => {});
+  };
+
+  if (immediate) {
+    clearTimeout(syncDebounceTimer);
+    kirim();
+  } else {
+    clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(kirim, 800);
+  }
+}
+
+// 3. TIMER MELANJUTKAN SISA WAKTU (TIDAK RESET KE 60 MENIT SAAT REFRESH / PINDAH LAPTOP)
+function jalankanTimerDariSisa(awalDetik) {
+  const durasiDefault = (Number(peserta?.durasi || 60) || 60) * 60;
+  sisaDetik = (awalDetik !== null && awalDetik !== undefined && Number(awalDetik) > 0)
+    ? Math.min(durasiDefault, Number(awalDetik))
+    : durasiDefault;
+
   $("#timerDisplay").text(formatWaktu(sisaDetik));
+  simpanStateLokal();
 
   clearInterval(timerInterval);
   timerInterval = setInterval(() => {
     sisaDetik -= 1;
     $("#timerDisplay").text(formatWaktu(sisaDetik));
+    simpanStateLokal();
+
     if (sisaDetik <= 0) {
       clearInterval(timerInterval);
       konfirmasiSelesaiUjian(true);
     }
   }, 1000);
+
+  clearInterval(syncInterval);
+  syncInterval = setInterval(() => {
+    sinkronProgresKeServer(true);
+  }, 15000);
 }
 
 function isJawabanTerisi(ans) {
@@ -412,6 +527,8 @@ function renderSoalAktif() {
     return;
   }
 
+  if (currentIndex < 0 || currentIndex >= SOAL_LIST.length) currentIndex = 0;
+
   const s = SOAL_LIST[currentIndex];
   const soalId = getSoalId(s, currentIndex);
   const nomorTampil = s.nomor_urut || (currentIndex + 1);
@@ -504,6 +621,7 @@ function renderNavigasiNomor() {
 function pilihJawabanPG(soalId, kode) {
   jawabanMap[soalId] = kode;
   renderSoalAktif();
+  sinkronProgresKeServer(false);
 }
 
 function pilihJawabanKategori(soalId, kodeBaris, nilaiKategori) {
@@ -513,6 +631,7 @@ function pilihJawabanKategori(soalId, kodeBaris, nilaiKategori) {
   curr[kodeBaris] = nilaiKategori;
   jawabanMap[soalId] = curr;
   renderSoalAktif();
+  sinkronProgresKeServer(false);
 }
 
 function toggleJawabanKompleks(soalId, kode) {
@@ -522,11 +641,13 @@ function toggleJawabanKompleks(soalId, kode) {
   else curr.push(kode);
   jawabanMap[soalId] = curr;
   renderSoalAktif();
+  sinkronProgresKeServer(false);
 }
 
 function simpanJawabanUraian(soalId, val) {
   jawabanMap[soalId] = val;
   renderNavigasiNomor();
+  sinkronProgresKeServer(false);
 }
 
 function toggleRaguSoal() {
@@ -535,18 +656,21 @@ function toggleRaguSoal() {
   if (raguSet.has(soalId)) raguSet.delete(soalId);
   else raguSet.add(soalId);
   renderSoalAktif();
+  sinkronProgresKeServer(false);
 }
 
 function pindahSoal(idx) {
   if (idx < 0 || idx >= SOAL_LIST.length) return;
   currentIndex = idx;
   renderSoalAktif();
+  sinkronProgresKeServer(false);
 }
 
 function submitHasilKeServer() {
   if (sedangSubmit) return;
   sedangSubmit = true;
   clearInterval(timerInterval);
+  clearInterval(syncInterval);
 
   Swal.fire({
     title: "Menyimpan Jawaban...",
@@ -572,6 +696,8 @@ function submitHasilKeServer() {
   .then(res => {
     sedangSubmit = false;
     if (res.status === "SUCCESS") {
+      ujianSelesaiFlag = true;
+      localStorage.removeItem(EXAM_STATE_KEY);
       sessionStorage.removeItem("peserta_ujian");
       localStorage.removeItem("peserta_ujian");
       Swal.fire({
@@ -580,7 +706,7 @@ function submitHasilKeServer() {
         icon: "success",
         confirmButtonText: "Kembali ke Halaman Awal"
       }).then(() => {
-        window.location.href = "/index.html";
+        window.location.replace("/index.html");
       });
     } else {
       Swal.fire("Gagal Menyimpan", res.error || "Terjadi kesalahan saat menyimpan hasil.", "error");
@@ -615,31 +741,70 @@ function konfirmasiSelesaiUjian(otomatis = false) {
   });
 }
 
-function muatSoalUjian() {
-  const params = new URLSearchParams({
+function muatSoalDanProgresUjian() {
+  const soalParams = new URLSearchParams({
     action: "getSoalUjian",
     kelas: peserta?.kelas || "",
     mapel: peserta?.mapel || "",
     paketSoal: peserta?.paketSoal || ""
   });
 
-  fetch(`/api/ujian?${params.toString()}`)
-    .then(r => r.json())
-    .then(rows => {
-      SOAL_LIST = Array.isArray(rows) ? rows : [];
-      currentIndex = 0;
-      renderSoalAktif();
-    })
-    .catch(() => {
-      $("#areaSoalContainer").html('<div class="text-center py-5 text-danger">Gagal memuat daftar soal dari server.</div>');
-    });
+  const progParams = new URLSearchParams({
+    action: "getProgresUjian",
+    studentId: peserta?.studentId || "",
+    username: peserta?.username || "",
+    mapel: peserta?.mapel || "",
+    paketSoal: peserta?.paketSoal || "PAKET_UTAMA"
+  });
+
+  Promise.all([
+    fetch(`/api/ujian?${soalParams.toString()}`).then(r => r.json()),
+    fetch(`/api/ujian?${progParams.toString()}`).then(r => r.json()).catch(() => ({ status: "EMPTY", data: null }))
+  ])
+  .then(([rows, progRes]) => {
+    SOAL_LIST = Array.isArray(rows) ? rows : [];
+
+    const localState = bacaStateLokal();
+    const serverProg = progRes && progRes.status === "SUCCESS" ? progRes.data : null;
+
+    let sisaDetikPulih = null;
+
+    if (serverProg) {
+      jawabanMap = (serverProg.jawaban && typeof serverProg.jawaban === "object") ? serverProg.jawaban : {};
+      raguSet = new Set(Array.isArray(serverProg.ragu) ? serverProg.ragu : []);
+      currentIndex = Number(serverProg.current_index || 0) || 0;
+      sisaDetikPulih = serverProg.sisa_detik;
+
+      if (localState && localState.jawabanMap) {
+        jawabanMap = { ...jawabanMap, ...localState.jawabanMap };
+        if (typeof localState.sisaDetik === "number" && localState.sisaDetik > 0) {
+          sisaDetikPulih = sisaDetikPulih ? Math.min(Number(sisaDetikPulih), localState.sisaDetik) : localState.sisaDetik;
+        }
+      }
+    } else if (localState) {
+      jawabanMap = localState.jawabanMap || {};
+      raguSet = new Set(Array.isArray(localState.raguList) ? localState.raguList : []);
+      currentIndex = Number(localState.currentIndex || 0) || 0;
+      sisaDetikPulih = localState.sisaDetik;
+    }
+
+    renderSoalAktif();
+    jalankanTimerDariSisa(sisaDetikPulih);
+
+    if (SOAL_LIST.length > 0) {
+      sinkronProgresKeServer(true);
+    }
+  })
+  .catch(() => {
+    $("#areaSoalContainer").html('<div class="text-center py-5 text-danger">Gagal memuat daftar soal dari server.</div>');
+  });
 }
 
 $(document).ready(function () {
+  kunciNavigasiKembali();
   $("#topMapelTitle").text(`UJIAN • ${(peserta?.mapel || "MATA PELAJARAN").toUpperCase()}`);
   $("#topPesertaInfo").text(`${peserta?.nama || "Peserta"} • Kelas ${peserta?.kelas || "-"} • ${peserta?.sekolah || "-"}`);
-  mulaiTimer();
-  muatSoalUjian();
+  muatSoalDanProgresUjian();
 });
 </script>
 </body>
