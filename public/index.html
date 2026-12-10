@@ -1,210 +1,129 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login Ujian Siswa CBT</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulasi AKM | LOGIN</title>
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.0/css/all.css">
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      padding: 16px;
-      color: #0f172a;
+    body { background:#e9ecef; }
+    .header-custom {
+      background:#326698; background-image:url('https://pusmendik.kemendikdasmen.go.id/tka/images/bg-top.png');
+      background-repeat:no-repeat; background-position:left; height:150px;
+      position:fixed; top:0; left:0; right:0; z-index:10;
     }
-    .card {
-      width: 100%;
-      max-width: 400px;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 26px 24px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.3);
-    }
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.4px;
-      text-transform: uppercase;
-      background: #dbeafe;
-      color: #1d4ed8;
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-    h1 { margin: 0 0 6px; font-size: 21px; }
-    .sub { margin: 0 0 20px; font-size: 13px; color: #475569; line-height: 1.45; }
-    .field { margin-bottom: 14px; position: relative; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b; }
-    input {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 14px;
-    }
-    input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
-    .pass-wrap { position: relative; }
-    .pass-wrap input { padding-right: 64px; }
-    .toggle-pass {
-      position: absolute;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      border: 0;
-      background: #f1f5f9;
-      color: #334155;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 8px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    .btn {
-      width: 100%;
-      padding: 11px 14px;
-      border: 0;
-      border-radius: 8px;
-      background: #1d4ed8;
-      color: #ffffff;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 6px;
-    }
-    .btn:hover:not(:disabled) { background: #1e40af; }
-    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
-    .msg {
-      margin-top: 12px;
-      font-size: 13px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      display: none;
-      line-height: 1.4;
-    }
-    .msg.err {
-      display: block;
-      background: #fef2f2;
-      color: #b91c1c;
-      border: 1px solid #fecaca;
-    }
-    .msg.ok {
-      display: block;
-      background: #f0fdf4;
-      color: #15803d;
-      border: 1px solid #bbf7d0;
-    }
+    #loader { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; opacity:0.8; z-index:9999; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <span class="badge">Peserta Ujian</span>
-    <h1>Login Siswa CBT</h1>
-    <p class="sub">Gunakan username dan password yang tertera pada Kartu Peserta Ujian.</p>
 
-    <form id="formSiswa" autocomplete="off">
-      <div class="field">
-        <label for="username">Username</label>
-        <input id="username" type="text" required placeholder="Masukkan username siswa" autocapitalize="none" spellcheck="false" />
-      </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <div class="pass-wrap">
-          <input id="password" type="password" required placeholder="Contoh: 123456*" />
-          <button type="button" id="btnTogglePass" class="toggle-pass">Lihat</button>
-        </div>
-      </div>
-      <button type="submit" id="btnLoginSiswa" class="btn">Masuk Ujian</button>
-    </form>
+<div class="container-fluid text-white header-custom">
+  <div class="row"><div class="col pl-5 pt-2">
+    <table><tr>
+      <td><img style="height:70px" src="https://pusmendik.kemendikdasmen.go.id/tka/images/logo-kemdikbud-71x72.png" alt="Logo"></td>
+      <td class="pl-2"><b>PUSMENDIK</b><br><small>APLIKASI ANBK</small></td>
+    </tr></table>
+  </div></div>
+</div>
 
-    <div id="pesanStatus" class="msg"></div>
+<div class="container" style="margin-top:170px;">
+  <div class="d-flex justify-content-center">
+    <div class="card shadow" style="width:420px; border-radius:10px; border:0;">
+      <div class="card-body p-4">
+        <h5><b>Selamat Datang</b></h5>
+        <small class="text-muted">Silakan login dengan username dan password Anda</small>
+        <form id="formLogin" class="mt-4" onsubmit="event.preventDefault(); login();" autocomplete="off">
+          <div class="input-group mb-3">
+            <div class="input-group-prepend"><span class="input-group-text bg-white border-0"><i class="fa fa-user-circle"></i></span></div>
+            <input type="text" class="form-control border-0" style="border-bottom:2px solid #eee;" placeholder="Username" id="username" autocomplete="off">
+          </div>
+          <div class="input-group mb-4">
+            <div class="input-group-prepend"><span class="input-group-text bg-white border-0"><i class="fa fa-lock"></i></span></div>
+            <input type="password" class="form-control border-0" style="border-bottom:2px solid #eee;" placeholder="Password" id="password" autocomplete="off">
+            <div class="input-group-append">
+              <button type="button" class="btn btn-link text-muted btn-sm" onclick="togglePass()" id="btnTogglePass">Lihat</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" style="border-radius:25px;">Login</button>
+        </form>
+      </div>
+    </div>
   </div>
+</div>
 
-  <script>
-    function escapeHtml(value) {
-      return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
+<div id="loader"><img src="https://pusmendik.kemendikdasmen.go.id/tka/_assets/images/loader2.gif" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%)" alt="Loading"></div>
 
-    function tampilkanPesan(teks, tipe = "err") {
-      const box = document.getElementById("pesanStatus");
-      box.className = tipe === "ok" ? "msg ok" : "msg err";
-      box.innerHTML = escapeHtml(teks);
-    }
+<script>
+// Bersihkan sesi lama agar tidak bentrok saat login ulang
+sessionStorage.removeItem("user_siswa");
+sessionStorage.removeItem("student_token");
+sessionStorage.removeItem("student_session");
+sessionStorage.removeItem("exam_session");
+sessionStorage.removeItem("peserta_ujian");
+localStorage.removeItem("student_session");
 
-    // Bersihkan sisa sesi lama setiap kali membuka halaman login
-    sessionStorage.removeItem("student_session");
-    localStorage.removeItem("student_session");
+function togglePass() {
+  const inp = document.getElementById("password");
+  const btn = document.getElementById("btnTogglePass");
+  if (inp.type === "password") {
+    inp.type = "text";
+    btn.textContent = "Sembunyi";
+  } else {
+    inp.type = "password";
+    btn.textContent = "Lihat";
+  }
+}
 
-    document.getElementById("btnTogglePass").addEventListener("click", () => {
-      const passInput = document.getElementById("password");
-      const btnToggle = document.getElementById("btnTogglePass");
-      const isHidden = passInput.type === "password";
-      passInput.type = isHidden ? "text" : "password";
-      btnToggle.textContent = isHidden ? "Sembunyi" : "Lihat";
-    });
+function login() {
+  const u = ($("#username").val() || "").trim();
+  const p = ($("#password").val() || "").trim();
+  if (!u || !p) return alert("Isi data lengkap!");
 
-    document.getElementById("formSiswa").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const box = document.getElementById("pesanStatus");
-      const btn = document.getElementById("btnLoginSiswa");
-      box.className = "msg";
-      box.textContent = "";
-      btn.disabled = true;
-      btn.textContent = "Memeriksa akun...";
-
-      try {
-        const username = document.getElementById("username").value.trim();
-        const password = document.getElementById("password").value.trim();
-
-        const res = await fetch("/api/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "login_siswa", username, password })
-        });
-
-        let out = {};
-        try {
-          out = await res.json();
-        } catch {
-          throw new Error(`Respon server tidak valid (${res.status}).`);
-        }
-
-        if (res.ok && out.status === "SUCCESS") {
-          const token = out.authToken || out.token || out.data?.authToken || "";
-          if (!token) {
-            tampilkanPesan("Login berhasil, tetapi token sesi tidak dikirim server (/api/auth).");
-            return;
-          }
-
-          const sessionData = JSON.stringify({
-            ...(out.data || {}),
-            authToken: token,
-            token: token
-          });
-
-          sessionStorage.setItem("student_session", sessionData);
-          localStorage.setItem("student_session", sessionData);
-
-          tampilkanPesan("Login berhasil! Mengalihkan ke halaman konfirmasi...", "ok");
-          window.location.replace("/konfirmasi.html");
-        } else {
-          tampilkanPesan(out.data || out.error || "Username atau Password Salah!");
-        }
-      } catch (err) {
-        tampilkanPesan(err.message || "Gagal terhubung ke server.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Masuk Ujian";
+  $("#loader").show();
+  fetch("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "login_siswa", username: u, password: p })
+  })
+  .then(res => res.json())
+  .then(res => {
+    if (res.status === "SUCCESS") {
+      if (res.data?.is_online || res.data?.isOnline) {
+        $("#loader").hide();
+        return alert("Akun sedang aktif mengerjakan di komputer lain. Jika terjadi error, minta Admin mereset sesi terlebih dahulu.");
       }
-    });
-  </script>
+
+      const token = res.authToken || res.token || res.data?.authToken || "";
+      if (!token) {
+        $("#loader").hide();
+        return alert("Token sesi tidak diterima dari server.");
+      }
+
+      const sessionPayload = JSON.stringify({
+        ...(res.data || {}),
+        authToken: token,
+        token: token
+      });
+
+      sessionStorage.removeItem("exam_session");
+      sessionStorage.setItem("user_siswa", JSON.stringify(res.data || {}));
+      sessionStorage.setItem("student_token", token);
+      sessionStorage.setItem("student_session", sessionPayload);
+      localStorage.setItem("student_session", sessionPayload);
+
+      window.top.location.href = "/konfirmasi.html";
+    } else {
+      $("#loader").hide();
+      alert(res.data || res.error || "Username atau Password Salah!");
+    }
+  })
+  .catch(err => {
+    $("#loader").hide();
+    alert("Error: " + err.message);
+  });
+}
+</script>
 </body>
 </html>

@@ -156,7 +156,6 @@
 
 <div class="container-fluid py-4 px-md-4">
   <div class="row">
-    <!-- KOLOM UTAMA SOAL (ADAPTIF: FULL TANPA GAMBAR / KIRI GAMBAR & KANAN SOAL+JAWABAN) -->
     <div class="col-lg-8 mb-4">
       <div class="exam-card" id="areaSoalContainer">
         <div class="text-center py-5 text-muted">
@@ -180,7 +179,6 @@
       </div>
     </div>
 
-    <!-- PANEL NAVIGASI NOMOR SOAL -->
     <div class="col-lg-4">
       <div class="exam-card p-3">
         <h6 class="font-weight-bold text-dark mb-2"><i class="fa fa-th mr-1"></i> Daftar Nomor Soal</h6>
@@ -196,12 +194,30 @@
 </div>
 
 <script>
-const rawPeserta = sessionStorage.getItem("peserta_ujian") || localStorage.getItem("peserta_ujian") || "";
+const rawPeserta =
+  sessionStorage.getItem("peserta_ujian") ||
+  sessionStorage.getItem("exam_session") ||
+  localStorage.getItem("peserta_ujian") ||
+  "";
+
 let peserta = null;
 try {
   peserta = rawPeserta ? JSON.parse(rawPeserta) : null;
 } catch (e) {
   peserta = null;
+}
+
+const studentToken =
+  sessionStorage.getItem("student_token") ||
+  peserta?.authToken ||
+  "";
+
+function authHeaders(extra = {}) {
+  return {
+    ...extra,
+    "Authorization": `Bearer ${studentToken}`,
+    "x-student-token": studentToken
+  };
 }
 
 if (!peserta) {
@@ -367,7 +383,6 @@ function renderSoalAktif() {
 
   let bodyHtml = "";
   if (adaGambar) {
-    // Ada gambar: kiri gambar, kanan soal dan pilihan jawaban
     bodyHtml = `
       <div class="soal-body-wrap">
         <div class="row align-items-start">
@@ -383,7 +398,6 @@ function renderSoalAktif() {
         </div>
       </div>`;
   } else {
-    // Tidak ada gambar: full lebar di sisi kiri/penuh
     bodyHtml = `
       <div class="soal-body-wrap">
         <div class="row">
@@ -474,7 +488,7 @@ function submitHasilKeServer() {
 
   fetch("/api/ujian?action=simpanHasilUjian", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       studentId: peserta?.studentId || "",
       username: peserta?.username || "",
@@ -491,7 +505,12 @@ function submitHasilKeServer() {
     sedangSubmit = false;
     if (res.status === "SUCCESS") {
       sessionStorage.removeItem("peserta_ujian");
+      sessionStorage.removeItem("exam_session");
+      sessionStorage.removeItem("user_siswa");
+      sessionStorage.removeItem("student_token");
+      sessionStorage.removeItem("student_session");
       localStorage.removeItem("peserta_ujian");
+      localStorage.removeItem("student_session");
       Swal.fire({
         title: "Ujian Selesai",
         html: `Jawaban Anda telah tersimpan.<br>Skor PG: <b>${escapeHtml(res.pg ?? 0)}</b> | Total: <b>${escapeHtml(res.total ?? 0)}</b>`,
@@ -541,14 +560,24 @@ function muatSoalUjian() {
     paketSoal: peserta?.paketSoal || ""
   });
 
-  fetch(`/api/ujian?${params.toString()}`)
-    .then(r => r.json())
+  fetch(`/api/ujian?${params.toString()}`, {
+    headers: authHeaders()
+  })
+    .then(r => {
+      if (r.status === 401) {
+        alert("Sesi berakhir, silakan login kembali.");
+        window.location.href = "/index.html";
+        throw new Error("Unauthorized");
+      }
+      return r.json();
+    })
     .then(rows => {
       SOAL_LIST = Array.isArray(rows) ? rows : [];
       currentIndex = 0;
       renderSoalAktif();
     })
-    .catch(() => {
+    .catch((err) => {
+      if (err && err.message === "Unauthorized") return;
       $("#areaSoalContainer").html('<div class="text-center py-5 text-danger">Gagal memuat daftar soal dari server.</div>');
     });
 }
