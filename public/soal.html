@@ -513,19 +513,70 @@ function getStimulusSoal(s) {
   return String(s.stimulus || s.wacana || s.teks_stimulus || s.bacaan || "").trim();
 }
 
-function renderOpsiJawaban(s, soalId) {
-  const jenis = String(s.jenis || "PG").trim().toUpperCase();
-  const isKategori = jenis.includes("KATEGORI") || jenis.includes("MATRIKS") || jenis.includes("BENAR_SALAH");
-  const isMcma = !isKategori && (jenis.includes("MCMA") || jenis.includes("KOMPLEKS") || jenis.includes("CHECKBOX") || jenis.includes("PGK"));
-  const isUraian = jenis.includes("URAIAN") || jenis.includes("ISIAN") || jenis.includes("ESSAY");
-
-  const opsiArr = [
+function ekstrakDaftarPernyataan(s) {
+  let opsiArr = [
     { kode: "A", teks: s.opsi_a },
     { kode: "B", teks: s.opsi_b },
     { kode: "C", teks: s.opsi_c },
     { kode: "D", teks: s.opsi_d },
     { kode: "E", teks: s.opsi_e }
   ].filter(o => String(o.teks || "").trim() !== "");
+
+  if (opsiArr.length > 0) return opsiArr;
+
+  // Fallback jika pernyataan disimpan dalam field alternatif (pernyataan / opsi / pilihan / kunci_jawaban)
+  const rawAlt = s.pernyataan || s.opsi || s.pilihan || s.items || "";
+  if (Array.isArray(rawAlt)) {
+    return rawAlt.map((item, idx) => ({
+      kode: String.fromCharCode(65 + idx),
+      teks: typeof item === "object" ? (item.teks || item.pernyataan || item.label || JSON.stringify(item)) : String(item)
+    })).filter(o => String(o.teks || "").trim() !== "");
+  }
+
+  const rawStr = String(rawAlt || "").trim();
+  if (rawStr) {
+    try {
+      const parsed = JSON.parse(rawStr);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item, idx) => ({
+          kode: String.fromCharCode(65 + idx),
+          teks: typeof item === "object" ? (item.teks || item.pernyataan || item.label || JSON.stringify(item)) : String(item)
+        })).filter(o => String(o.teks || "").trim() !== "");
+      }
+    } catch (e) {}
+
+    const parts = rawStr.split(/\s*\|\|\s*|\n+/).map(x => x.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      return parts.map((txt, idx) => ({
+        kode: String.fromCharCode(65 + idx),
+        teks: txt
+      }));
+    }
+  }
+
+  // Fallback terakhir jika soal kategori/benar-salah hanya punya kunci seperti "A:Benar|B:Salah"
+  const kunciStr = String(s.kunci_jawaban || s.kunci || "").trim();
+  if (kunciStr && kunciStr.includes(":")) {
+    const kParts = kunciStr.split(/[,;|]+/).map(x => x.trim()).filter(Boolean);
+    if (kParts.length > 0) {
+      return kParts.map((kp, idx) => {
+        const [kd] = kp.split(":");
+        const kodeClean = String(kd || String.fromCharCode(65 + idx)).trim().toUpperCase();
+        return { kode: kodeClean, teks: `Pernyataan ${kodeClean}` };
+      });
+    }
+  }
+
+  return [];
+}
+
+function renderOpsiJawaban(s, soalId) {
+  const jenis = String(s.jenis || "PG").trim().toUpperCase();
+  const isKategori = jenis.includes("KATEGORI") || jenis.includes("MATRIKS") || jenis.includes("BENAR_SALAH");
+  const isMcma = !isKategori && (jenis.includes("MCMA") || jenis.includes("KOMPLEKS") || jenis.includes("CHECKBOX") || jenis.includes("PGK"));
+  const isUraian = jenis.includes("URAIAN") || jenis.includes("ISIAN") || jenis.includes("ESSAY");
+
+  const opsiArr = ekstrakDaftarPernyataan(s);
 
   if (isKategori) {
     const labelRaw = String(s.kategori_label || "Benar|Salah").split("|");
@@ -604,7 +655,10 @@ function renderSoalAktif() {
 
   const s = SOAL_LIST[currentIndex];
   const soalId = getSoalId(s, currentIndex);
-  const nomorTampil = s.nomor_urut || (currentIndex + 1);
+  const nomorUrutAsli = Number(s.nomor_urut);
+  const nomorTampil = (!Number.isNaN(nomorUrutAsli) && nomorUrutAsli > 0 && nomorUrutAsli <= SOAL_LIST.length)
+    ? nomorUrutAsli
+    : (currentIndex + 1);
   const imgUrl = getGambarSoal(s);
   const stimulusText = getStimulusSoal(s);
   const adaStimulus = stimulusText.length > 0 || imgUrl.length > 0;
@@ -612,7 +666,7 @@ function renderSoalAktif() {
   const headerHtml = `
     <div class="soal-header-bar">
       <div>
-        <span class="badge badge-primary mr-1">Soal No. ${escapeHtml(nomorTampil)} dari ${SOAL_LIST.length}</span>
+        <span class="badge badge-primary mr-1">Soal nomor ${escapeHtml(nomorTampil)} dari ${SOAL_LIST.length}</span>
         <span class="badge badge-info">${escapeHtml(s.jenis || "PG")}</span>
       </div>
       <div class="small text-muted">
@@ -676,7 +730,7 @@ function renderSoalAktif() {
 function renderNavigasiNomor() {
   const html = SOAL_LIST.map((s, idx) => {
     const soalId = getSoalId(s, idx);
-    const nomorTampil = s.nomor_urut || (idx + 1);
+    const nomorTampil = idx + 1;
     const ans = jawabanMap[soalId];
     const sudahDijawab = isJawabanTerisi(ans);
 
@@ -867,7 +921,17 @@ function muatSoalDanProgresUjian() {
       return;
     }
 
-    SOAL_LIST = Array.isArray(rows) ? rows : [];
+    const rawSoal = Array.isArray(rows) ? rows : [];
+    SOAL_LIST = [...rawSoal].sort((a, b) => {
+      const na = Number(a.nomor_urut);
+      const nb = Number(b.nomor_urut);
+      const validA = !Number.isNaN(na) && na > 0;
+      const validB = !Number.isNaN(nb) && nb > 0;
+      if (validA && validB && na !== nb) return na - nb;
+      if (validA && !validB) return -1;
+      if (!validA && validB) return 1;
+      return (Number(a.id) || 0) - (Number(b.id) || 0);
+    });
 
     const localState = bacaStateLokal();
     const serverProg = progRes && progRes.status === "SUCCESS" ? progRes.data : null;
