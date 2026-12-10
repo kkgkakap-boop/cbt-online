@@ -1338,14 +1338,43 @@ function hapusSiswa(studentId, nama) {
 }
 
 function parseCsvText(rawText) {
-  const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (lines.length < 2) return [];
-  const delim = lines[0].includes(";") ? ";" : ",";
-  const headers = lines[0].split(delim).map(h => h.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_"));
-  return lines.slice(1).map(line => {
-    const cols = line.split(delim);
+  // Parser CSV sesuai RFC 4180: mendukung sel bertanda kutip yang berisi koma, enter, dan kutip ganda ("")
+  let text = String(rawText || "").replace(/^\uFEFF/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  const delim = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      row.push(field); field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      rows.push(row); row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== "" || row.length > 0) { row.push(field); rows.push(row); }
+
+  const clean = rows.filter(r => r.some(c => String(c).trim() !== ""));
+  if (clean.length < 2) return [];
+
+  const headers = clean[0].map(h => String(h).trim().toLowerCase().replace(/[^a-z0-9_]/g, "_"));
+  return clean.slice(1).map(cols => {
     const obj = {};
-    headers.forEach((h, i) => { obj[h] = (cols[i] || "").replace(/^"|"$/g, "").trim(); });
+    headers.forEach((h, i) => { obj[h] = String(cols[i] ?? "").trim(); });
     return obj;
   });
 }

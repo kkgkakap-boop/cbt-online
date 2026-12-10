@@ -583,6 +583,15 @@ function getStimulusSoal(s) {
   return String(s.stimulus || s.wacana || s.teks_stimulus || s.bacaan || "").trim();
 }
 
+function gambarGagalMuat(img) {
+  const url = img.getAttribute("src") || "";
+  console.error("Gambar soal gagal dimuat:", url);
+  const box = document.createElement("div");
+  box.className = "alert alert-warning small mb-2";
+  box.innerHTML = 'Gambar tidak dapat dimuat. Beri tahu pengawas. <br><a href="' + url + '" target="_blank" rel="noopener">Buka gambar langsung</a>';
+  img.replaceWith(box);
+}
+
 function zoomGambar(url) {
   if (!url) return;
   Swal.fire({
@@ -843,7 +852,7 @@ function renderSoalAktif() {
     <div class="tka-panel">
       ${imgUrl ? `
         <div class="stimulus-img-wrap">
-          <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${nomorTampil}" class="stimulus-img" onclick="zoomGambar('${escapeHtml(imgUrl)}')">
+          <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${nomorTampil}" class="stimulus-img" referrerpolicy="no-referrer" onclick="zoomGambar('${escapeHtml(imgUrl)}')" onerror="gambarGagalMuat(this)">
           <div><small class="text-muted"><i class="fa fa-search-plus mr-1"></i>Klik gambar untuk memperbesar</small></div>
         </div>` : ""}
       ${stimulusText ? `<div class="stimulus-teks" style="font-size:${basePx}px;">${escapeHtml(stimulusText)}</div>` : ""}
