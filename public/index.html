@@ -37,7 +37,7 @@
     }
     h1 { margin: 0 0 6px; font-size: 21px; }
     .sub { margin: 0 0 20px; font-size: 13px; color: #475569; line-height: 1.45; }
-    .field { margin-bottom: 14px; }
+    .field { margin-bottom: 14px; position: relative; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #1e293b; }
     input {
       width: 100%;
@@ -47,6 +47,22 @@
       font-size: 14px;
     }
     input:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+    .pass-wrap { position: relative; }
+    .pass-wrap input { padding-right: 64px; }
+    .toggle-pass {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
     .btn {
       width: 100%;
       padding: 11px 14px;
@@ -67,6 +83,7 @@
       padding: 10px 12px;
       border-radius: 8px;
       display: none;
+      line-height: 1.4;
     }
     .msg.err {
       display: block;
@@ -74,27 +91,36 @@
       color: #b91c1c;
       border: 1px solid #fecaca;
     }
+    .msg.ok {
+      display: block;
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <span class="badge">Peserta Ujian</span>
     <h1>Login Siswa CBT</h1>
-    <p class="sub">Gunakan username dan password yang telah diberikan oleh admin sekolah.</p>
+    <p class="sub">Gunakan username dan password yang tertera pada Kartu Peserta Ujian.</p>
 
     <form id="formSiswa" autocomplete="off">
       <div class="field">
         <label for="username">Username</label>
-        <input id="username" type="text" required placeholder="Masukkan username siswa" />
+        <input id="username" type="text" required placeholder="Masukkan username siswa" autocapitalize="none" spellcheck="false" />
       </div>
       <div class="field">
         <label for="password">Password</label>
-        <input id="password" type="password" required placeholder="Masukkan password siswa" />
+        <div class="pass-wrap">
+          <input id="password" type="password" required placeholder="Contoh: 123456*" />
+          <button type="button" id="btnTogglePass" class="toggle-pass">Lihat</button>
+        </div>
       </div>
       <button type="submit" id="btnLoginSiswa" class="btn">Masuk Ujian</button>
     </form>
 
-    <div id="pesanError" class="msg"></div>
+    <div id="pesanStatus" class="msg"></div>
   </div>
 
   <script>
@@ -107,15 +133,27 @@
         .replace(/'/g, "&#39;");
     }
 
-    function tampilkanError(teks) {
-      const box = document.getElementById("pesanError");
-      box.className = "msg err";
+    function tampilkanPesan(teks, tipe = "err") {
+      const box = document.getElementById("pesanStatus");
+      box.className = tipe === "ok" ? "msg ok" : "msg err";
       box.innerHTML = escapeHtml(teks);
     }
 
+    // Bersihkan sisa sesi lama setiap kali membuka halaman login
+    sessionStorage.removeItem("student_session");
+    localStorage.removeItem("student_session");
+
+    document.getElementById("btnTogglePass").addEventListener("click", () => {
+      const passInput = document.getElementById("password");
+      const btnToggle = document.getElementById("btnTogglePass");
+      const isHidden = passInput.type === "password";
+      passInput.type = isHidden ? "text" : "password";
+      btnToggle.textContent = isHidden ? "Sembunyi" : "Lihat";
+    });
+
     document.getElementById("formSiswa").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const box = document.getElementById("pesanError");
+      const box = document.getElementById("pesanStatus");
       const btn = document.getElementById("btnLoginSiswa");
       box.className = "msg";
       box.textContent = "";
@@ -124,7 +162,7 @@
 
       try {
         const username = document.getElementById("username").value.trim();
-        const password = document.getElementById("password").value;
+        const password = document.getElementById("password").value.trim();
 
         const res = await fetch("/api/auth", {
           method: "POST",
@@ -132,18 +170,36 @@
           body: JSON.stringify({ action: "login_siswa", username, password })
         });
 
-        const out = await res.json();
-        if (out.status === "SUCCESS") {
-          sessionStorage.setItem(
-            "student_session",
-            JSON.stringify({ ...out.data, authToken: out.authToken })
-          );
-          window.location.href = "/konfirmasi.html";
+        let out = {};
+        try {
+          out = await res.json();
+        } catch {
+          throw new Error(`Respon server tidak valid (${res.status}).`);
+        }
+
+        if (res.ok && out.status === "SUCCESS") {
+          const token = out.authToken || out.token || out.data?.authToken || "";
+          if (!token) {
+            tampilkanPesan("Login berhasil, tetapi token sesi tidak dikirim server (/api/auth).");
+            return;
+          }
+
+          const sessionData = JSON.stringify({
+            ...(out.data || {}),
+            authToken: token,
+            token: token
+          });
+
+          sessionStorage.setItem("student_session", sessionData);
+          localStorage.setItem("student_session", sessionData);
+
+          tampilkanPesan("Login berhasil! Mengalihkan ke halaman konfirmasi...", "ok");
+          window.location.replace("/konfirmasi.html");
         } else {
-          tampilkanError(out.data || "Username atau Password Salah!");
+          tampilkanPesan(out.data || out.error || "Username atau Password Salah!");
         }
       } catch (err) {
-        tampilkanError(err.message || "Gagal terhubung ke server.");
+        tampilkanPesan(err.message || "Gagal terhubung ke server.");
       } finally {
         btn.disabled = false;
         btn.textContent = "Masuk Ujian";
