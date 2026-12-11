@@ -966,6 +966,9 @@ export default async function handler(req, res) {
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
+
+      await supabase.from("progres_ujian_siswa").delete().eq("student_id", studentId);
+
       return res.status(200).json({ status: "SUCCESS" });
     }
 
@@ -979,6 +982,7 @@ export default async function handler(req, res) {
 
       await supabase.from("kelompok_tes_peserta").delete().eq("student_id", studentId);
       await supabase.from("sesi_ujian_peserta").delete().eq("student_id", studentId);
+      await supabase.from("progres_ujian_siswa").delete().eq("student_id", studentId);
 
       let q = supabase.from("siswa").delete().eq("student_id", studentId);
       if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
@@ -1552,7 +1556,6 @@ export default async function handler(req, res) {
       return res.status(200).json(data || []);
     }
 
-
     if (action === "importAdminUsersBatch") {
       if (!scope.isAdmin || !isPusat) {
         return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
@@ -1708,6 +1711,7 @@ export default async function handler(req, res) {
 
       await supabase.from("kelompok_tes_peserta").delete().in("student_id", targetIds);
       await supabase.from("sesi_ujian_peserta").delete().in("student_id", targetIds);
+      await supabase.from("progres_ujian_siswa").delete().in("student_id", targetIds);
 
       const { error } = await supabase.from("siswa").delete().in("student_id", targetIds);
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
