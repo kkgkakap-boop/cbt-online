@@ -186,12 +186,24 @@
     margin-bottom: 12px;
   }
   .stimulus-img {
+    width: 100%;
     max-width: 100%;
-    max-height: 290px;
+    max-height: 360px;
+    height: auto;
     object-fit: contain;
     border-radius: 6px;
     border: 1px solid #e2e8f0;
     cursor: zoom-in;
+  }
+  .stimulus-img.img-sm {
+    width: auto;
+    max-width: 180px;
+    max-height: 150px;
+  }
+  .stimulus-img.img-md {
+    width: auto;
+    max-width: 280px;
+    max-height: 220px;
   }
   .pertanyaan-teks {
     font-size: 14.5px;
@@ -829,6 +841,16 @@ function renderOpsiJawaban(s, soalKey) {
   }).join("");
 }
 
+function parseGambarMeta(rawUrl) {
+  const cleanRaw = String(rawUrl || "").trim();
+  if (!cleanRaw) return { url: "", sizeClass: "" };
+  const match = cleanRaw.match(/#img=(sm|md|lg|full)$/i);
+  const size = match ? match[1].toLowerCase() : "";
+  const url = cleanRaw.replace(/#img=(sm|md|lg|full)$/i, "");
+  const sizeClass = size === "sm" ? "img-sm" : (size === "md" ? "img-md" : "");
+  return { url, sizeClass };
+}
+
 function renderSoalAktif() {
   if (!Array.isArray(SOAL_LIST) || SOAL_LIST.length === 0) {
     $("#tkaSheetContainer").html('<div class="text-center py-5 text-muted">Belum ada soal aktif untuk mata pelajaran ini.</div>');
@@ -840,7 +862,8 @@ function renderSoalAktif() {
   const s = SOAL_LIST[currentIndex];
   const soalKey = getSoalKey(s, currentIndex);
   const nomorTampil = getNomorTampil(s, currentIndex);
-  const imgUrl = getGambarSoal(s);
+  const rawImgUrl = getGambarSoal(s);
+  const { url: imgUrl, sizeClass: imgSizeClass } = parseGambarMeta(rawImgUrl);
   const stimulusText = getStimulusSoal(s);
   const adaStimulus = stimulusText.length > 0 || imgUrl.length > 0;
 
@@ -852,7 +875,7 @@ function renderSoalAktif() {
     <div class="tka-panel">
       ${imgUrl ? `
         <div class="stimulus-img-wrap">
-          <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${nomorTampil}" class="stimulus-img" referrerpolicy="no-referrer" onclick="zoomGambar('${escapeHtml(imgUrl)}')" onerror="gambarGagalMuat(this)">
+          <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${nomorTampil}" class="stimulus-img ${imgSizeClass}" referrerpolicy="no-referrer" onclick="zoomGambar('${escapeHtml(imgUrl)}')" onerror="gambarGagalMuat(this)">
           <div><small class="text-muted"><i class="fa fa-search-plus mr-1"></i>Klik gambar untuk memperbesar</small></div>
         </div>` : ""}
       ${stimulusText ? `<div class="stimulus-teks" style="font-size:${basePx}px;">${escapeHtml(stimulusText)}</div>` : ""}

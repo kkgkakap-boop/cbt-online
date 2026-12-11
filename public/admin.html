@@ -60,11 +60,23 @@
     min-height: 180px;
   }
   .soal-media-img {
+    width: 100%;
     max-width: 100%;
-    max-height: 280px;
+    max-height: 320px;
+    height: auto;
     object-fit: contain;
     border-radius: 6px;
     cursor: zoom-in;
+  }
+  .soal-media-img.img-sm {
+    width: auto;
+    max-width: 170px;
+    max-height: 140px;
+  }
+  .soal-media-img.img-md {
+    width: auto;
+    max-width: 260px;
+    max-height: 210px;
   }
   .opsi-item-box {
     border: 1px solid #e2e8f0;
@@ -1960,7 +1972,11 @@ function renderBankSoalTable() {
   }
 
   const html = filtered.map((s, idx) => {
-    const imgUrl = String(s.gambar_url || s.image_url || s.url_gambar || s.gambar || "").trim();
+    const rawImgUrl = String(s.gambar_url || s.image_url || s.url_gambar || s.gambar || "").trim();
+    const imgMatch = rawImgUrl.match(/#img=(sm|md|lg|full)$/i);
+    const imgSizeTag = imgMatch ? imgMatch[1].toLowerCase() : "";
+    const imgSizeClass = imgSizeTag === "sm" ? "img-sm" : (imgSizeTag === "md" ? "img-md" : "");
+    const imgUrl = rawImgUrl.replace(/#img=(sm|md|lg|full)$/i, "");
     const hasImage = imgUrl.length > 0;
     const noUrut = s.nomor_urut || idx + 1;
 
@@ -1985,7 +2001,7 @@ function renderBankSoalTable() {
           <div class="row align-items-start">
             <div class="col-md-5 mb-3 mb-md-0">
               <div class="soal-media-panel">
-                <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${escapeHtml(noUrut)}" class="soal-media-img" onclick="zoomSoalGambar('${escapeHtml(imgUrl)}')">
+                <img src="${escapeHtml(imgUrl)}" alt="Gambar Soal ${escapeHtml(noUrut)}" class="soal-media-img ${imgSizeClass}" onclick="zoomSoalGambar('${escapeHtml(imgUrl)}')">
               </div>
             </div>
             <div class="col-md-7">
