@@ -117,6 +117,40 @@ function extractQuestionImageUrl(row) {
   return "";
 }
 
+async function getAssignedStudentIdsForJadwal(supabase, jadwal, targetSekolah, isPusat) {
+  const kodeJadwal = String(jadwal?.kode_jadwal || `JDW-${jadwal?.id || ""}`).trim();
+  const gelJadwal = String(jadwal?.gelombang || "").trim();
+  const sesiJadwal = String(jadwal?.sesi || "").trim();
+
+  let gq = supabase.from("kelompok_tes").select("id, kelas, sekolah, keterangan");
+  if (!isPusat && targetSekolah && targetSekolah !== "PUSAT") {
+    gq = gq.eq("sekolah", targetSekolah);
+  }
+  const { data: groups } = await gq;
+
+  const matchedGroupIds = (groups || [])
+    .filter((g) => {
+      const parts = String(g.keterangan || "").split("::");
+      const kodeGrp = String(parts[0] || "").trim();
+      const gelGrp = String(parts[1] || "").trim();
+      const klpGrp = String(g.kelas || "").trim();
+      if (kodeJadwal && kodeGrp && kodeGrp !== kodeJadwal) return false;
+      if (gelJadwal && gelGrp && gelGrp !== gelJadwal) return false;
+      if (sesiJadwal && klpGrp && klpGrp !== sesiJadwal) return false;
+      return true;
+    })
+    .map((g) => Number(g.id));
+
+  if (matchedGroupIds.length === 0) return [];
+
+  const { data: members } = await supabase
+    .from("kelompok_tes_peserta")
+    .select("student_id")
+    .in("kelompok_id", matchedGroupIds);
+
+  return [...new Set((members || []).map((m) => String(m.student_id)).filter(Boolean))];
+}
+
 async function syncExpiredSchedules() {
   if (!supabase) return;
   const nowIso = new Date().toISOString();
@@ -298,10 +332,24 @@ export default async function handler(req, res) {
       const { data: jadwalRows } = await supabase.from("jadwal_ujian_pusat").select("*");
       const jadwalMap = new Map((jadwalRows || []).map((j) => [Number(j.id), j]));
 
+      let resolvedSid = studentId;
+      if (!resolvedSid && username) {
+        const { data: sRow } = await supabase.from("siswa").select("student_id").eq("username", username).maybeSingle();
+        if (sRow?.student_id) resolvedSid = String(sRow.student_id).trim();
+      }
+
+      const { data: sesiPesertaRows } = resolvedSid
+        ? await supabase.from("sesi_ujian_peserta").select("token").eq("student_id", resolvedSid)
+        : { data: [] };
+      const allowedTokenSet = new Set((sesiPesertaRows || []).map((r) => String(r.token || "").trim().toUpperCase()));
+
       const mapelSet = new Set();
 
       (sesiRows || []).forEach((su) => {
         if (String(su.status || "").toUpperCase() !== "AKTIF") return;
+        const tokUpper = String(su.token || "").trim().toUpperCase();
+        if (!allowedTokenSet.has(tokUpper)) return;
+
         const parent = jadwalMap.get(Number(su.jadwal_id));
         if (!parent || !parent.aktif_pusat || !isWithinTimeWindow(parent.mulai_at, parent.selesai_at, nowMs)) {
           return;
@@ -323,18 +371,6 @@ export default async function handler(req, res) {
           mapelSet.add(mapelClean);
         }
       });
-
-      if (mapelSet.size === 0) {
-        (jadwalRows || []).forEach((jdw) => {
-          if (!jdw.aktif_pusat) return;
-          if (!isWithinTimeWindow(jdw.mulai_at, jdw.selesai_at, nowMs)) return;
-          const cocokKelas = !kelasSiswa || String(jdw.kelas || "").trim().toLowerCase() === kelasSiswa;
-          const mapelClean = String(jdw.mapel || "").trim();
-          if (cocokKelas && mapelClean && !completedSet.has(mapelClean.toLowerCase())) {
-            mapelSet.add(mapelClean);
-          }
-        });
-      }
 
       return res.status(200).json([...mapelSet]);
     }
@@ -422,18 +458,23 @@ export default async function handler(req, res) {
         });
       }
 
-      if (finalStudentId) {
-        const { data: pesertaList } = await supabase
-          .from("sesi_ujian_peserta")
-          .select("student_id")
-          .eq("token", sesiMatch.token);
+      if (!finalStudentId) {
+        return res.status(200).json({ status: "ERROR", data: "Identitas peserta tidak ditemukan." });
+      }
 
-        if (Array.isArray(pesertaList) && pesertaList.length > 0) {
-          const terdaftar = pesertaList.some((p) => String(p.student_id) === String(finalStudentId));
-          if (!terdaftar) {
-            return res.status(200).json({ status: "ERROR", data: "Akun siswa belum terdaftar pada kelompok/sesi token ini." });
-          }
-        }
+      const { data: pesertaList } = await supabase
+        .from("sesi_ujian_peserta")
+        .select("student_id")
+        .eq("token", sesiMatch.token);
+
+      const terdaftar = Array.isArray(pesertaList) &&
+        pesertaList.some((p) => String(p.student_id) === String(finalStudentId));
+
+      if (!terdaftar) {
+        return res.status(200).json({
+          status: "ERROR",
+          data: "Status Anda masih Non Active atau belum di-assign pada Kelompok Tes untuk sesi/token ini."
+        });
       }
 
       const updateSiswaPayload = { is_online: true };
@@ -1321,20 +1362,15 @@ export default async function handler(req, res) {
           .select("student_id")
           .eq("kelompok_id", kelompokId);
         studentIds = (members || []).map((m) => String(m.student_id)).filter(Boolean);
+      } else {
+        studentIds = await getAssignedStudentIdsForJadwal(supabase, jadwal, targetSekolah, isPusat);
       }
 
       if (studentIds.length === 0) {
-        let siswaQ = supabase.from("siswa").select("student_id, kelas, sekolah");
-        if (jadwal.kelas) siswaQ = siswaQ.eq("kelas", jadwal.kelas);
-        const { data: siswaRows } = await siswaQ;
-        studentIds = (siswaRows || [])
-          .filter((s) => isPusat || targetSekolah === "PUSAT" || isSameSchool(s.sekolah, targetSekolah))
-          .map((s) => String(s.student_id))
-          .filter(Boolean);
-      }
-
-      if (studentIds.length === 0) {
-        return res.status(400).json({ status: "ERROR", error: "Belum ada peserta untuk jadwal/kelompok ini." });
+        return res.status(400).json({
+          status: "ERROR",
+          error: "Belum ada peserta berstatus Active pada Kelompok Tes untuk jadwal/gelombang/sesi ini. Silakan Assign peserta di menu Kelompok Tes terlebih dahulu."
+        });
       }
 
       const { data: existingActiveSesi } = await supabase
