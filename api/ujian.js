@@ -77,6 +77,21 @@ function isSameSchool(rowSekolah, filterSekolah) {
   return a === b || a.includes(b) || b.includes(a);
 }
 
+function normalizeJenisUjian(val, fallback = "TKA") {
+  const s = String(val || "").trim().toUpperCase();
+  if (s === "SAS") return "SAS";
+  if (s === "TKA") return "TKA";
+  return fallback;
+}
+
+function canManageBankSoalRow(row, scope) {
+  if (!row || !scope || !scope.isAdmin) return false;
+  if (scope.isPusat) return true;
+  const owner = String(row.sekolah_owner || "").trim();
+  if (!owner || owner.toUpperCase() === "PUSAT") return false;
+  return isSameSchool(owner, scope.sekolah);
+}
+
 function resolveScopeFromPayload(payload) {
   const rawRole = String(payload?.role || "").trim().toUpperCase();
   const role = rawRole === "PUSAT" ? "PUSAT" : (rawRole === "SISWA" ? "SISWA" : "SEKOLAH");
@@ -966,9 +981,6 @@ export default async function handler(req, res) {
 
       const { error } = await q;
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
-
-      await supabase.from("progres_ujian_siswa").delete().eq("student_id", studentId);
-
       return res.status(200).json({ status: "SUCCESS" });
     }
 
@@ -982,7 +994,6 @@ export default async function handler(req, res) {
 
       await supabase.from("kelompok_tes_peserta").delete().eq("student_id", studentId);
       await supabase.from("sesi_ujian_peserta").delete().eq("student_id", studentId);
-      await supabase.from("progres_ujian_siswa").delete().eq("student_id", studentId);
 
       let q = supabase.from("siswa").delete().eq("student_id", studentId);
       if (!isPusat && adminSekolah) q = q.eq("sekolah", adminSekolah);
@@ -1099,9 +1110,6 @@ export default async function handler(req, res) {
 
     if (action === "getDaftarSoal") {
       if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
-      if (!isPusat) {
-        return res.status(403).json({ status: "ERROR", error: "Bank soal hanya dapat diakses oleh Admin Pusat." });
-      }
       const { data, error } = await supabase
         .from("bank_soal")
         .select("*")
@@ -1109,17 +1117,31 @@ export default async function handler(req, res) {
         .order("nomor_urut", { ascending: true });
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
 
-      const normalized = (data || []).map((row) => ({
-        ...row,
-        gambar_url: extractQuestionImageUrl(row)
-      }));
+      const visibleRows = (data || []).filter((row) => {
+        if (isPusat) return true;
+        const owner = String(row.sekolah_owner || "").trim();
+        if (!owner || owner.toUpperCase() === "PUSAT") return true;
+        return isSameSchool(owner, adminSekolah);
+      });
+
+      const normalized = visibleRows.map((row) => {
+        const owner = String(row.sekolah_owner || "PUSAT").trim() || "PUSAT";
+        const isCenterOwner = owner.toUpperCase() === "PUSAT";
+        return {
+          ...row,
+          jenis_ujian: normalizeJenisUjian(row.jenis_ujian, isCenterOwner ? "TKA" : "SAS"),
+          sekolah_owner: owner,
+          gambar_url: extractQuestionImageUrl(row),
+          can_edit: canManageBankSoalRow({ ...row, sekolah_owner: owner }, scope)
+        };
+      });
       return res.status(200).json(normalized);
     }
 
     if (action === "uploadSoalBatch") {
       if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
-      if (!isPusat && !perms.canUploadSoal) {
-        return res.status(403).json({ status: "ERROR", error: "Akun tidak memiliki izin upload soal." });
+      if (!isPusat && !adminSekolah) {
+        return res.status(403).json({ status: "ERROR", error: "Akun admin sekolah belum terhubung dengan nama sekolah." });
       }
 
       const body = req.body || {};
@@ -1128,7 +1150,12 @@ export default async function handler(req, res) {
         return res.status(400).json({ status: "ERROR", error: "Daftar soal kosong." });
       }
 
-      const ownerDefault = isPusat ? String(body.sekolahOwner || "PUSAT").trim() : String(adminSekolah || "");
+      const requestedJenis = normalizeJenisUjian(body.jenisUjian || body.jenis_ujian, isPusat ? "TKA" : "SAS");
+      const effectiveJenis = isPusat ? requestedJenis : "SAS";
+      const ownerDefault = isPusat
+        ? (effectiveJenis === "TKA" ? "PUSAT" : (String(body.sekolahOwner || "PUSAT").trim() || "PUSAT"))
+        : String(adminSekolah || "").trim();
+
       const records = [];
 
       rows.forEach((r, idx) => {
@@ -1139,11 +1166,18 @@ export default async function handler(req, res) {
         if (!kelas || !mapel) return;
 
         const gambarUrl = extractQuestionImageUrl(r);
+        const rowJenis = isPusat
+          ? normalizeJenisUjian(r.jenis_ujian || r.jenisUjian, effectiveJenis)
+          : "SAS";
+        const rowOwner = isPusat
+          ? (rowJenis === "TKA" ? "PUSAT" : (String(r.sekolah_owner || body.sekolahOwner || "PUSAT").trim() || "PUSAT"))
+          : ownerDefault;
 
         records.push({
           nomor_urut: Number(r.nomor_urut || r.no || idx + 1) || idx + 1,
           kelas,
           mapel,
+          jenis_ujian: rowJenis,
           paket_soal: String(r.paket_soal || r.paket || body.defaultPaket || "PAKET_UTAMA").trim() || "PAKET_UTAMA",
           jenis: String(r.jenis || "PG").trim().toUpperCase(),
           stimulus: String(r.stimulus || r.wacana || r.bacaan || "").trim() || null,
@@ -1157,7 +1191,7 @@ export default async function handler(req, res) {
           opsi_e: String(r.opsi_e || r.e || "").trim(),
           kunci_jawaban: String(r.kunci_jawaban || r.kunci || "").trim(),
           skor: Number(r.skor || 1) || 1,
-          sekolah_owner: ownerDefault,
+          sekolah_owner: rowOwner,
           status: "AKTIF"
         });
       });
@@ -1171,6 +1205,114 @@ export default async function handler(req, res) {
 
       const insertedMapel = [...new Set(records.map((r) => r.mapel).filter(Boolean))];
       return res.status(200).json({ status: "SUCCESS", jumlah: records.length, mapel: insertedMapel });
+    }
+
+    if (action === "duplikasiPaketSoal") {
+      if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
+      const b = req.body || {};
+      const sumberKelas = String(b.kelas || "").trim();
+      const sumberMapel = String(b.mapel || "").trim();
+      const sumberPaket = String(b.paketAsal || b.paket_soal || "").trim();
+      const sumberOwner = String(b.sekolahOwner || b.sekolah_owner || "").trim();
+      const paketBaru = String(b.paketBaru || b.paket_baru || `${sumberPaket}_SALINAN`).trim();
+      const jenisBaru = isPusat ? normalizeJenisUjian(b.jenisUjian || b.jenis_ujian, "TKA") : "SAS";
+
+      if (!sumberKelas || !sumberMapel || !sumberPaket || !paketBaru) {
+        return res.status(400).json({ status: "ERROR", error: "Data paket asal dan nama paket tujuan wajib diisi." });
+      }
+
+      const { data: sourceRows, error: qErr } = await supabase
+        .from("bank_soal")
+        .select("*")
+        .eq("kelas", sumberKelas)
+        .eq("mapel", sumberMapel)
+        .eq("paket_soal", sumberPaket)
+        .order("nomor_urut", { ascending: true });
+
+      if (qErr) return res.status(500).json({ status: "ERROR", error: qErr.message });
+
+      const allowedRows = (sourceRows || []).filter((r) => {
+        if (sumberOwner && String(r.sekolah_owner || "").trim() !== sumberOwner) return false;
+        if (isPusat) return true;
+        return canManageBankSoalRow(r, scope);
+      });
+
+      if (allowedRows.length === 0) {
+        return res.status(403).json({
+          status: "ERROR",
+          error: "Tidak ada butir soal pada paket tersebut yang dapat diduplikasi dengan hak akses Anda."
+        });
+      }
+
+      const targetOwner = isPusat
+        ? (jenisBaru === "TKA" ? "PUSAT" : (String(b.targetOwner || sumberOwner || "PUSAT").trim() || "PUSAT"))
+        : String(adminSekolah || "").trim();
+
+      const cloned = allowedRows.map((r, idx) => ({
+        nomor_urut: Number(r.nomor_urut || idx + 1) || idx + 1,
+        kelas: r.kelas,
+        mapel: r.mapel,
+        jenis_ujian: jenisBaru,
+        paket_soal: paketBaru,
+        jenis: r.jenis || "PG",
+        stimulus: r.stimulus || null,
+        kategori_label: r.kategori_label || "Benar|Salah",
+        pertanyaan: r.pertanyaan,
+        gambar_url: extractQuestionImageUrl(r) || null,
+        opsi_a: r.opsi_a || "",
+        opsi_b: r.opsi_b || "",
+        opsi_c: r.opsi_c || "",
+        opsi_d: r.opsi_d || "",
+        opsi_e: r.opsi_e || "",
+        kunci_jawaban: r.kunci_jawaban || "",
+        skor: Number(r.skor || 1) || 1,
+        sekolah_owner: targetOwner,
+        status: "AKTIF"
+      }));
+
+      const { error: insErr } = await supabase.from("bank_soal").insert(cloned);
+      if (insErr) return res.status(500).json({ status: "ERROR", error: insErr.message });
+
+      return res.status(200).json({ status: "SUCCESS", jumlah: cloned.length, paketBaru });
+    }
+
+    if (action === "toggleStatusPaketSoal") {
+      if (!scope.isAdmin) return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
+      const b = req.body || {};
+      const kelas = String(b.kelas || "").trim();
+      const mapel = String(b.mapel || "").trim();
+      const paket = String(b.paket_soal || b.paket || "").trim();
+      const ownerFilter = String(b.sekolah_owner || b.sekolahOwner || "").trim();
+      const nextStatus = String(b.status || "ARSIP").trim().toUpperCase() === "AKTIF" ? "AKTIF" : "ARSIP";
+
+      if (!kelas || !mapel || !paket) {
+        return res.status(400).json({ status: "ERROR", error: "Kelas, mapel, dan nama paket wajib diisi." });
+      }
+
+      const { data: rows, error: selErr } = await supabase
+        .from("bank_soal")
+        .select("id, sekolah_owner")
+        .eq("kelas", kelas)
+        .eq("mapel", mapel)
+        .eq("paket_soal", paket);
+
+      if (selErr) return res.status(500).json({ status: "ERROR", error: selErr.message });
+
+      const targetIds = (rows || [])
+        .filter((r) => (!ownerFilter || String(r.sekolah_owner || "").trim() === ownerFilter) && canManageBankSoalRow(r, scope))
+        .map((r) => r.id);
+
+      if (targetIds.length === 0) {
+        return res.status(403).json({ status: "ERROR", error: "Akses ditolak: paket bukan milik Anda atau tidak ditemukan." });
+      }
+
+      const { error: updErr } = await supabase
+        .from("bank_soal")
+        .update({ status: nextStatus })
+        .in("id", targetIds);
+
+      if (updErr) return res.status(500).json({ status: "ERROR", error: updErr.message });
+      return res.status(200).json({ status: "SUCCESS", updatedCount: targetIds.length, status: nextStatus });
     }
 
     if (action === "simpanJadwalPusat") {
@@ -1315,6 +1457,7 @@ export default async function handler(req, res) {
           selesaiMs: endMs,
           jumlahSoal: matchingSoal.length,
           totalSkor: matchingSoal.reduce((acc, item) => acc + Number(item.skor || 0), 0),
+          paketKosong: matchingSoal.length === 0,
           dalamJam,
           sedangBerjalan,
           tokenSekolahAktif: sedangBerjalan
@@ -1556,6 +1699,7 @@ export default async function handler(req, res) {
       return res.status(200).json(data || []);
     }
 
+
     if (action === "importAdminUsersBatch") {
       if (!scope.isAdmin || !isPusat) {
         return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
@@ -1711,7 +1855,6 @@ export default async function handler(req, res) {
 
       await supabase.from("kelompok_tes_peserta").delete().in("student_id", targetIds);
       await supabase.from("sesi_ujian_peserta").delete().in("student_id", targetIds);
-      await supabase.from("progres_ujian_siswa").delete().in("student_id", targetIds);
 
       const { error } = await supabase.from("siswa").delete().in("student_id", targetIds);
       if (error) return res.status(500).json({ status: "ERROR", error: error.message });
@@ -1719,32 +1862,69 @@ export default async function handler(req, res) {
     }
 
     if (action === "hapusBankSoalBatch") {
-      if (!scope.isAdmin || !isPusat) {
-        return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin Pusat." });
+      if (!scope.isAdmin) {
+        return res.status(403).json({ status: "ERROR", error: "Akses khusus Admin." });
       }
       const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Boolean) : [];
       const deleteAllFiltered = Boolean(req.body?.deleteAllFiltered);
       const kelas = String(req.body?.kelas || "").trim();
       const mapel = String(req.body?.mapel || "").trim();
       const paket = String(req.body?.paket || "").trim();
+      const jenisUjianFilter = String(req.body?.jenisUjian || req.body?.jenis_ujian || "").trim().toUpperCase();
+      const ownerFilter = String(req.body?.sekolahOwner || req.body?.sekolah_owner || "").trim();
 
       if (ids.length > 0) {
-        const { error } = await supabase.from("bank_soal").delete().in("id", ids);
+        const { data: targetRows, error: fetchErr } = await supabase
+          .from("bank_soal")
+          .select("id, sekolah_owner")
+          .in("id", ids);
+        if (fetchErr) return res.status(500).json({ status: "ERROR", error: fetchErr.message });
+
+        const allowedIds = (targetRows || [])
+          .filter((r) => canManageBankSoalRow(r, scope))
+          .map((r) => r.id);
+
+        if (allowedIds.length === 0) {
+          return res.status(403).json({
+            status: "ERROR",
+            error: "Tidak ada soal yang diizinkan dihapus (soal TKA Pusat atau milik sekolah lain terkunci)."
+          });
+        }
+
+        const { error } = await supabase.from("bank_soal").delete().in("id", allowedIds);
         if (error) return res.status(500).json({ status: "ERROR", error: error.message });
-        return res.status(200).json({ status: "SUCCESS", deletedCount: ids.length });
+        return res.status(200).json({
+          status: "SUCCESS",
+          deletedCount: allowedIds.length,
+          skippedCount: ids.length - allowedIds.length
+        });
       }
 
       if (deleteAllFiltered) {
-        let q = supabase.from("bank_soal").delete();
+        let q = supabase.from("bank_soal").select("id, kelas, mapel, paket_soal, jenis_ujian, sekolah_owner");
         if (kelas) q = q.eq("kelas", kelas);
         if (mapel) q = q.eq("mapel", mapel);
         if (paket) q = q.eq("paket_soal", paket);
-        if (!kelas && !mapel && !paket) {
-          q = q.neq("id", 0);
+        if (jenisUjianFilter) q = q.eq("jenis_ujian", jenisUjianFilter);
+        if (ownerFilter) q = q.eq("sekolah_owner", ownerFilter);
+
+        const { data: candidateRows, error: candErr } = await q;
+        if (candErr) return res.status(500).json({ status: "ERROR", error: candErr.message });
+
+        const allowedIds = (candidateRows || [])
+          .filter((r) => canManageBankSoalRow(r, scope))
+          .map((r) => r.id);
+
+        if (allowedIds.length === 0) {
+          return res.status(403).json({
+            status: "ERROR",
+            error: "Tidak ada soal pada filter tersebut yang dapat Anda hapus."
+          });
         }
-        const { error } = await q;
+
+        const { error } = await supabase.from("bank_soal").delete().in("id", allowedIds);
         if (error) return res.status(500).json({ status: "ERROR", error: error.message });
-        return res.status(200).json({ status: "SUCCESS" });
+        return res.status(200).json({ status: "SUCCESS", deletedCount: allowedIds.length });
       }
 
       return res.status(400).json({ status: "ERROR", error: "Pilih soal yang akan dihapus terlebih dahulu." });
