@@ -1,65 +1,70 @@
 import crypto from "crypto";
 
-function getSessionSecret() {
-  const secret =
-    process.env.SESSION_SECRET ||
-    process.env.JWT_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!secret || String(secret).trim().length < 16) {
-    throw new Error("SESSION_SECRET belum dikonfigurasi dengan aman di environment.");
-  }
-  return String(secret).trim();
-}
+const SECRET = process.env.JWT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "cbt-default-secret-key-2026";
 
 function base64UrlEncode(input) {
-  return Buffer.from(input).toString("base64url");
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), "utf8");
+  return buf.toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function base64UrlDecode(input) {
-  return Buffer.from(input, "base64url").toString("utf8");
+function base64UrlDecode(str) {
+  let b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  return Buffer.from(b64, "base64").toString("utf8");
 }
 
-export function signToken(payload, expiresInSeconds = 8 * 3600) {
-  const secret = getSessionSecret();
-  const now = Math.floor(Date.now() / 1000);
+export function signToken(payload, expiresInSeconds = 12 * 60 * 60) {
+  const header = { alg: "HS256", typ: "JWT" };
+  const nowSec = Math.floor(Date.now() / 1000);
   const fullPayload = {
     ...payload,
-    iat: now,
-    exp: now + expiresInSeconds
+    iat: nowSec,
+    exp: nowSec + expiresInSeconds
   };
-  const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const body = base64UrlEncode(JSON.stringify(fullPayload));
-  const data = `${header}.${body}`;
-  const sig = crypto.createHmac("sha256", secret).update(data).digest("base64url");
-  return `${data}.${sig}`;
+
+  const encodedHeader = base64UrlEncode(JSON.stringify(header));
+  const encodedPayload = base64UrlEncode(JSON.stringify(fullPayload));
+  const data = `${encodedHeader}.${encodedPayload}`;
+
+  const signature = crypto
+    .createHmac("sha256", SECRET)
+    .update(data)
+    .digest("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+
+  return `${data}.${signature}`;
 }
 
 export function verifyToken(token) {
   if (!token || typeof token !== "string") return null;
-  const parts = token.split(".");
+  const parts = token.trim().split(".");
   if (parts.length !== 3) return null;
 
-  const [header, body, sig] = parts;
-  const data = `${header}.${body}`;
+  const [encodedHeader, encodedPayload, signature] = parts;
+  const data = `${encodedHeader}.${encodedPayload}`;
 
-  let secret;
-  try {
-    secret = getSessionSecret();
-  } catch {
+  const expectedSig = crypto
+    .createHmac("sha256", SECRET)
+    .update(data)
+    .digest("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+
+  const sigBuf = Buffer.from(signature);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
     return null;
   }
 
-  const expectedSig = crypto.createHmac("sha256", secret).update(data).digest("base64url");
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
-
   try {
-    const payload = JSON.parse(base64UrlDecode(body));
-    const now = Math.floor(Date.now() / 1000);
-    if (!payload.exp || payload.exp < now) return null;
+    const payload = JSON.parse(base64UrlDecode(encodedPayload));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.exp && nowSec > Number(payload.exp)) {
+      return null;
+    }
     return payload;
   } catch {
     return null;
@@ -67,10 +72,13 @@ export function verifyToken(token) {
 }
 
 export function getBearerOrHeaderToken(req) {
-  const authHeader = req.headers?.authorization || req.headers?.Authorization;
-  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || "";
+  if (authHeader.startsWith("Bearer ")) {
     return authHeader.slice(7).trim();
   }
-  const customToken = req.headers?.["x-auth-token"] || req.headers?.["x-student-token"];
-  return typeof customToken === "string" ? customToken.trim() : "";
+  const customHeader = req.headers?.["x-session-token"] || "";
+  if (customHeader) return String(customHeader).trim();
+  if (req.query?.sessionToken) return String(req.query.sessionToken).trim();
+  if (req.body?.sessionToken) return String(req.body.sessionToken).trim();
+  return "";
 }
