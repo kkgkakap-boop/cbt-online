@@ -1,0 +1,5 @@
+username,password,nama_admin,role,kabupaten,kecamatan,sekolah,npsn
+admin_kab_sampang,Sampang2026*,Admin Kabupaten Sampang,KABUPATEN,Kabupaten Sampang,,,
+ops_tobai1,Tobai123*,Operator SDN Tobai Timur 1,SEKOLAH,Kabupaten Sampang,Sokobanah,UPTD SDN Tobai Timur 1,20528101
+ops_bira1,Bira123*,Operator SDN Bira Tengah 1,SEKOLAH,Kabupaten Sampang,Sokobanah,UPTD SDN Bira Tengah 1,20528102
+ops_ketapang1,Ketapang123*,Operator SDN Ketapang Daya 1,SEKOLAH,Kabupaten Sampang,Ketapang,UPTD SDN Ketapang Daya 1,20528201
