@@ -18,14 +18,8 @@ function parseBoolean(val, fallback = false) {
 }
 
 export default async function handler(req, res) {
-  if (req.method === "OPTIONS") {
-    return res.status(200).end();
-  }
-
-  if (req.method !== "POST") {
-    return res.status(405).json({ status: "ERROR", error: "Method tidak diizinkan." });
-  }
-
+  if (req.method === "OPTIONS") return res.status(200).end();
+  if (req.method !== "POST") return res.status(405).json({ status: "ERROR", error: "Method tidak diizinkan." });
   if (!supabaseUrl || !supabaseKey || !supabase) {
     return res.status(500).json({ status: "ERROR", error: "Konfigurasi Supabase belum lengkap." });
   }
@@ -37,7 +31,6 @@ export default async function handler(req, res) {
     if (action === "loginAdmin") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "").trim();
-
       if (!username || !password) {
         return res.status(400).json({ status: "ERROR", error: "Username dan password wajib diisi." });
       }
@@ -110,7 +103,6 @@ export default async function handler(req, res) {
     if (action === "loginSiswa") {
       const username = String(body.username || "").trim();
       const password = String(body.password || "").trim();
-
       if (!username || !password) {
         return res.status(400).json({ status: "ERROR", error: "Username dan password peserta wajib diisi." });
       }
