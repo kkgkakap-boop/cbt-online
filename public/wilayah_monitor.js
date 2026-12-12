@@ -19,10 +19,19 @@ window.WilayahMonitor = (() => {
   };
 
   function getAuthHeaders() {
-    const token =
+    let token =
       sessionStorage.getItem("cbt_session_token") ||
       localStorage.getItem("cbt_session_token") ||
       "";
+    if (!token) {
+      try {
+        const rawSess = sessionStorage.getItem("admin_session") || localStorage.getItem("admin_session");
+        if (rawSess) {
+          const parsed = JSON.parse(rawSess);
+          token = parsed?.authToken || parsed?.token || "";
+        }
+      } catch (_) {}
+    }
     return {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {})
